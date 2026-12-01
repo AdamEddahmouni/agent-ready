@@ -2,6 +2,7 @@ import {
   analyzeDeclaredMarkdownFiles,
   analyzeDocumentation,
 } from "../../analyze/analyzeDocumentation.js";
+import { scanRepositoryDocumentation } from "../../analyze/repositoryDocs.js";
 import { loadContract } from "../../contract/pipeline.js";
 import { resolveExitCode } from "../../diagnostics/exitCodes.js";
 import { renderDiagnosticsHuman } from "../../diagnostics/humanRender.js";
@@ -10,14 +11,24 @@ import type { Diagnostic } from "../../diagnostics/types.js";
 import type { FileSystem } from "../../filesystem/types.js";
 import type { CliOutcome } from "./validate.js";
 
+/** Which documentation surface `analyze` checks. See ADR-0053. */
+export type AnalyzeScope = "declared" | "repository";
+
 export interface AnalyzeArgs {
   readonly json: boolean;
   readonly config?: string;
+  /**
+   * `declared` (default) checks only `instructions.sources`.
+   * `repository` additionally scans the hand-written Markdown documentation
+   * surface of the repository with the bounded walker in
+   * `src/analyze/repositoryDocs.ts`.
+   */
+  readonly scope?: AnalyzeScope;
 }
 
 /**
- * Checks declared instruction sources for deterministic documentation drift.
- * Never writes files, invokes Git, or executes contract-declared commands.
+ * Checks documentation for deterministic link drift. Never writes files,
+ * invokes Git, or executes contract-declared commands.
  */
 export async function runAnalyze(
   fs: FileSystem,
@@ -32,7 +43,13 @@ export async function runAnalyze(
   if (!result.ok) return finish(args, result.diagnostics);
 
   const { contract, contractPath, repoRoot } = result.value;
-  const analysis = await analyzeDocumentation(fs, repoRoot, contract.instructions.sources);
+  const scope = args.scope ?? "declared";
+  const scan = scope === "repository" ? await scanRepositoryDocumentation(fs, repoRoot) : undefined;
+  const sources =
+    scan === undefined
+      ? contract.instructions.sources
+      : mergeDocumentationSources(contract.instructions.sources, scan.files);
+  const analysis = await analyzeDocumentation(fs, repoRoot, sources);
   const declaredFiles = await analyzeDeclaredMarkdownFiles(fs, repoRoot, [
     ...contract.architecture.keyDecisions.map((decision, index) => ({
       kind: "architecture-decision" as const,
@@ -47,12 +64,15 @@ export async function runAnalyze(
   ]);
   const diagnostics: Diagnostic[] = [
     ...result.diagnostics,
+    ...(scan?.diagnostics ?? []),
     ...analysis.diagnostics,
     ...declaredFiles.diagnostics,
   ];
   return finish(args, diagnostics, {
     contractPath,
     repoRoot,
+    scope,
+    truncated: scan?.truncated ?? false,
     sources: analysis.sources,
     linksChecked: analysis.linksChecked,
     findings: analysis.findings,
@@ -60,9 +80,30 @@ export async function runAnalyze(
   });
 }
 
+/**
+ * Declared sources keep their declaration order; discovered files follow in
+ * the walker's deterministic order. De-duplication matters because a declared
+ * source is usually also part of the walked surface.
+ */
+function mergeDocumentationSources(
+  declared: readonly string[],
+  discovered: readonly string[],
+): readonly string[] {
+  const seen = new Set<string>();
+  const merged: string[] = [];
+  for (const path of [...declared, ...discovered]) {
+    if (seen.has(path)) continue;
+    seen.add(path);
+    merged.push(path);
+  }
+  return merged;
+}
+
 interface AnalyzeContext {
   readonly contractPath?: string;
   readonly repoRoot?: string;
+  readonly scope?: AnalyzeScope;
+  readonly truncated?: boolean;
   readonly sources?: readonly { path: string; linksChecked: number }[];
   readonly linksChecked?: number;
   readonly findings?: readonly {
@@ -83,6 +124,7 @@ function finish(
 ): CliOutcome {
   const exitCode = resolveExitCode(diagnostics);
   const ok = !diagnostics.some((diagnostic) => diagnostic.severity === "error");
+  const scope = context.scope ?? "declared";
 
   if (args.json) {
     return {
@@ -93,6 +135,8 @@ function finish(
             ok,
             ...(context.contractPath !== undefined && { contractPath: context.contractPath }),
             ...(context.repoRoot !== undefined && { repoRoot: context.repoRoot }),
+            ...(context.scope !== undefined && { scope: context.scope }),
+            ...(context.truncated !== undefined && { truncated: context.truncated }),
             ...(context.sources !== undefined && { sources: context.sources }),
             ...(context.linksChecked !== undefined && { linksChecked: context.linksChecked }),
             ...(context.findings !== undefined && { findings: context.findings }),
@@ -109,10 +153,16 @@ function finish(
   if (ok) {
     const lines = [
       "No documentation drift found.",
-      `  instruction sources checked: ${String(context.sources?.length ?? 0)}`,
+      `  scope: ${scope}`,
+      `  ${
+        scope === "repository" ? "documentation files checked" : "instruction sources checked"
+      }: ${String(context.sources?.length ?? 0)}`,
       `  local links checked: ${String(context.linksChecked ?? 0)}`,
       `  declared architecture/context files checked: ${String(context.declaredFiles?.length ?? 0)}`,
     ];
+    if (context.truncated === true) {
+      lines.push("  scan truncated: true (see diagnostics)");
+    }
     if (diagnostics.length > 0) lines.push("", renderDiagnosticsHuman(diagnostics));
     return { exitCode, stdout: lines.join("\n") + "\n", stderr: "" };
   }

@@ -206,13 +206,15 @@ describe("the explanation registry stays in step with the code registry", () => 
   it("keeps every v1 code resolvable with unchanged identity and severity", () => {
     const v1 = DIAGNOSTIC_CODES.filter((code) => !code.startsWith("DISCOVERY_"));
     const v1Warning = WARNING_DIAGNOSTIC_CODES.filter((code) => !code.startsWith("DISCOVERY_"));
-    // Exactly the five codes v1 shipped as informational, unchanged.
+    // The five codes v1 shipped as informational are unchanged, plus the
+    // additive ADR-0053 truncation warning.
     expect([...v1Warning]).toEqual([
       "ADAPTER_NOT_YET_IMPLEMENTED",
       "VERIFICATION_NOT_DECLARED",
       "RUN_DECLARED_BUT_DOCTOR_UNSUPPORTED",
       "UPGRADE_NO_CHANGES_NEEDED",
       "UPGRADE_MANUAL_REVIEW_REQUIRED",
+      "DOCUMENTATION_SCAN_TRUNCATED",
     ]);
     for (const code of v1) {
       expect(EXPLANATION_REGISTRY.has(code), `v1 code ${code} lost its explanation`).toBe(true);

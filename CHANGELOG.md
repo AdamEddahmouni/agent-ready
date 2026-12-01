@@ -3,6 +3,23 @@
 All notable changes to Agent-Ready are documented here. The project follows
 [Semantic Versioning](https://semver.org/) while remaining pre-1.0.
 
+## Unreleased
+
+### Added
+
+- `agent-ready analyze --scope repository`, an opt-in repository-wide Markdown
+  link check with bounded traversal, explicit generated/fixture exclusions, and
+  two new diagnostics: `DOCUMENTATION_SCAN_TRUNCATED` (a scan bound fired) and
+  `DOCUMENTATION_SCAN_FAILED` (a directory or file could not be inspected). The
+  default `--scope declared` behavior is unchanged. See
+  [ADR-0053](docs/decisions/0053-repository-scope-documentation-analysis.md).
+
+### Changed
+
+- `analyze --json` adds `scope` and `truncated`; human output names the scope.
+  The repository-wide documentation test now exercises the production walker
+  instead of a separate traversal.
+
 ## 0.7.0 - 2026-11-20
 
 ### Added
