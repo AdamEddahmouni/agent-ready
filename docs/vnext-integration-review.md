@@ -30,7 +30,7 @@ the vNext branches is merged. It introduces no product surface.
    one.
 4. The documentation-truth item (issue #43) is independent of vNext and is fixed
    on `main` in this change, with a regression test that runs the analyzer over
-   the whole hand-written documentation surface.
+   the whole repository documentation surface.
 5. The Phase 1 benchmark protocol has one arithmetic contradiction and one
    evaluator/field-name mismatch that should be corrected before any run, plus a
    task set that measures retrieval far more than it measures change quality.

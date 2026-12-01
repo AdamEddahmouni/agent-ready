@@ -126,7 +126,7 @@ program
   .command("analyze")
   .description(
     "Check declared instruction sources and, with --scope repository, the\n" +
-      "hand-written documentation surface for broken repository-relative Markdown\n" +
+      "repository documentation surface for broken repository-relative Markdown\n" +
       "links. Read-only; never executes commands or rewrites documentation.",
   )
   .option("--json", "Print results as machine-readable JSON.", false)

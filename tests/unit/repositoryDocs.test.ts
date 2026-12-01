@@ -13,7 +13,7 @@ function fileSystem(files: Readonly<Record<string, string>>): InMemoryFileSystem
 }
 
 describe("scanRepositoryDocumentation", () => {
-  it("lists hand-written Markdown deterministically and excludes generated trees", async () => {
+  it("lists the repository Markdown surface deterministically and excludes generated trees", async () => {
     const fs = fileSystem({
       "README.md": "# Readme\n",
       "docs/b.md": "# B\n",

@@ -36,7 +36,7 @@ TypeScript package, not just a specification document:
   verification-command execution with evidence recording
   (`agent-ready verify --execute --record`), and read-only
   documentation-link drift analysis (`agent-ready analyze`, with opt-in
-  `--scope repository` for the hand-written documentation surface).
+  `--scope repository` for the repository documentation surface).
 - A reusable GitHub composite action (`action.yml`) so another
   repository's CI can adopt all of the above without hand-copying shell
   steps.

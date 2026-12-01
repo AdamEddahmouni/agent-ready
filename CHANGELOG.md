@@ -20,6 +20,14 @@ All notable changes to Agent-Ready are documented here. The project follows
   The repository-wide documentation test now exercises the production walker
   instead of a separate traversal.
 
+### Fixed
+
+- `analyze --scope repository` now reports `DOCUMENTATION_SCAN_FAILED` with
+  exit code 2, matching the documented filesystem-error category. A truncated
+  success headline now says "in the scanned files," contract-load failures
+  include `scope` and `truncated` in JSON, and the CLI reference distinguishes
+  oversized declared sources from skipped discovered files.
+
 ## 0.7.0 - 2026-11-20
 
 ### Added

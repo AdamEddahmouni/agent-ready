@@ -458,7 +458,7 @@ export const EXPLANATION_REGISTRY: ReadonlyMap<DiagnosticCode, Explanation> = ne
     {
       what: "`agent-ready analyze --scope repository` stopped before it covered every Markdown file. A depth, file-count, combined-size, or single-file bound fired, so the result describes only the files that were scanned.",
       why: "Repository documentation analysis is bounded so that a pathological tree cannot turn a link check into an unbounded traversal. The warning makes the incomplete coverage explicit instead of letting a clean result read as a claim about the whole repository.",
-      fix: "1. Review the `sources` list in the JSON output to see what was covered.\n2. Narrow the documentation surface if the excluded files are not hand-written docs.\n3. If the files are intentional documentation, the scan bound needs raising in a dedicated change (ADR-0053).",
+      fix: "1. Review the `sources` list in the JSON output to see what was covered.\n2. Narrow the documentation surface if the excluded files should not be analyzed.\n3. If the files are intentional documentation, the scan bound needs raising in a dedicated change (ADR-0053).",
       related: ["DOCUMENTATION_SCAN_FAILED", "INSTRUCTION_SOURCE_TOO_LARGE"],
     },
   ],
