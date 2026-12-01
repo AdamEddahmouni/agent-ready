@@ -453,6 +453,24 @@ export const EXPLANATION_REGISTRY: ReadonlyMap<DiagnosticCode, Explanation> = ne
       related: ["DOCUMENTATION_SOURCE_READ_FAILED"],
     },
   ],
+  [
+    "DOCUMENTATION_SCAN_TRUNCATED",
+    {
+      what: "`agent-ready analyze --scope repository` stopped before it covered every Markdown file. A depth, file-count, combined-size, or single-file bound fired, so the result describes only the files that were scanned.",
+      why: "Repository documentation analysis is bounded so that a pathological tree cannot turn a link check into an unbounded traversal. The warning makes the incomplete coverage explicit instead of letting a clean result read as a claim about the whole repository.",
+      fix: "1. Review the `sources` list in the JSON output to see what was covered.\n2. Narrow the documentation surface if the excluded files are not hand-written docs.\n3. If the files are intentional documentation, the scan bound needs raising in a dedicated change (ADR-0053).",
+      related: ["DOCUMENTATION_SCAN_FAILED", "INSTRUCTION_SOURCE_TOO_LARGE"],
+    },
+  ],
+  [
+    "DOCUMENTATION_SCAN_FAILED",
+    {
+      what: "`agent-ready analyze --scope repository` could not inspect a directory or file while walking the documentation surface, so its coverage is incomplete.",
+      why: "A broken link is a finding about documentation; an unreadable directory is a failure to perform the check. Reporting the second as a broken link, or ignoring it, would make the command's clean result untrustworthy.",
+      fix: "1. Check filesystem permissions on the path named in the diagnostic.\n2. Retry `agent-ready analyze --scope repository`.\n3. If the path is intentionally inaccessible, remove it from the repository documentation surface or add it to the documented exclusions in a dedicated change.",
+      related: ["DOCUMENTATION_SCAN_TRUNCATED", "DOCUMENTATION_SOURCE_READ_FAILED"],
+    },
+  ],
 
   // ── init ──────────────────────────────────────────────────────────────
   [

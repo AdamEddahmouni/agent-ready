@@ -125,12 +125,22 @@ program
 program
   .command("analyze")
   .description(
-    "Check declared instruction sources for broken repository-relative\n" +
-      "Markdown links. Read-only; never executes commands or rewrites documentation.",
+    "Check declared instruction sources and, with --scope repository, the\n" +
+      "hand-written documentation surface for broken repository-relative Markdown\n" +
+      "links. Read-only; never executes commands or rewrites documentation.",
   )
   .option("--json", "Print results as machine-readable JSON.", false)
   .option("--config <path>", "Explicit path to the contract file.")
-  .action(async (opts: { json: boolean; config?: string }) => {
+  .option(
+    "--scope <scope>",
+    "Documentation scope: `declared` (default) or `repository`.",
+    (value: string): "declared" | "repository" => {
+      if (value === "declared" || value === "repository") return value;
+      throw new InvalidArgumentError("must be one of: declared, repository");
+    },
+    "declared",
+  )
+  .action(async (opts: { json: boolean; config?: string; scope: "declared" | "repository" }) => {
     const fs = new NodeFileSystem();
     const outcome = await runAnalyze(fs, opts);
     if (outcome.stdout.length > 0) process.stdout.write(outcome.stdout);

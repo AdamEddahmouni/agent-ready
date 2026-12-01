@@ -209,7 +209,7 @@ The CLI ships **twelve real commands** — not documentation placeholders:
 | `inspect`  | Print the fully normalized contract                                                |
 | `generate` | Generate AGENTS.md, CLAUDE.md, .cursorrules, Copilot, and Gemini instruction files |
 | `check`    | Enforce protected paths against real Git changes                                   |
-| `analyze`  | Check instruction links plus declared architecture and agent-context files         |
+| `analyze`  | Check instruction links, optional repository docs, and declared architecture files |
 | `schema`   | Print the bundled contract JSON Schema                                             |
 | `doctor`   | Inspect the host environment against contract requirements                         |
 | `explain`  | Print extended plain-language explanations of diagnostic codes                     |
