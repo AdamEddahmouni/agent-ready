@@ -412,8 +412,8 @@ export const EXPLANATION_REGISTRY: ReadonlyMap<DiagnosticCode, Explanation> = ne
   [
     "DOCUMENTATION_SOURCE_READ_FAILED",
     {
-      what: "`agent-ready analyze` tried to read a declared instruction source file but the filesystem returned an error — the file was valid during contract validation but became unreadable between validation and analysis.",
-      why: "This is a rare race condition where a file is removed or its permissions change between the validation and analysis stages.",
+      what: "`agent-ready analyze` tried to read an analyzed documentation source file (declared or discovered in repository scope) but the filesystem returned an error — the file was available when the run began but became unreadable before analysis.",
+      why: "This is a rare race condition where a file is removed or its permissions change between discovery/validation and analysis.",
       fix: "1. Check that the file still exists and is readable.\n2. Re-run `agent-ready analyze` — it may have been transient.",
     },
   ],
@@ -428,8 +428,8 @@ export const EXPLANATION_REGISTRY: ReadonlyMap<DiagnosticCode, Explanation> = ne
   [
     "DOCUMENTATION_LINK_BROKEN",
     {
-      what: "`agent-ready analyze` found a repository-relative Markdown link in a declared instruction source that points to a file or directory that does not exist.",
-      why: "Instruction sources are documentation. Broken links mean your docs reference something that no longer exists — a moved file, a deleted section, or a typo.",
+      what: "`agent-ready analyze` found a repository-relative Markdown link in an analyzed documentation source (declared or discovered) that points to a file or directory that does not exist.",
+      why: "Analyzed documentation sources are contract-declared or repository-discovered documentation. Broken links mean your docs reference something that no longer exists — a moved file, a deleted section, or a typo.",
       fix: "1. Open the source file at the reported line and column.\n2. Fix the link to point to the correct destination.\n3. If the target was intentionally removed, remove or update the link.",
       related: ["DOCUMENTATION_LINK_OUTSIDE_REPOSITORY"],
     },
@@ -437,8 +437,8 @@ export const EXPLANATION_REGISTRY: ReadonlyMap<DiagnosticCode, Explanation> = ne
   [
     "DOCUMENTATION_LINK_OUTSIDE_REPOSITORY",
     {
-      what: "A Markdown link in a declared instruction source traverses lexically above the repository root (e.g. `../outside-repo/doc.md`).",
-      why: "All instruction sources and their links must stay within the repository. Links that traverse above the root cannot be verified and may expose paths outside the project.",
+      what: "A Markdown link in an analyzed documentation source traverses lexically above the repository root (e.g. `../outside-repo/doc.md`).",
+      why: "All analyzed documentation sources and their links must stay within the repository. Links that traverse above the root cannot be verified and may expose paths outside the project.",
       fix: "Replace the link with a repository-relative destination that stays inside the repository. If the linked document is important, consider copying it into the repository.",
       related: ["DOCUMENTATION_LINK_BROKEN"],
     },

@@ -44,7 +44,7 @@ This is filed on `main` and is independent of the vNext work on `docs/vnext-phas
 
 Verified on `main`: the thirteen links named above resolve, and
 `tests/integration/documentationLinks.test.ts` asserts zero broken relative
-links across the hand-written documentation surface. The link repairs shipped
+links across the repository documentation surface. The link repairs shipped
 before this status note, so the remaining gap was the command itself.
 
 `agent-ready analyze --scope repository` (ADR-0053) now scans that surface with

@@ -4,7 +4,7 @@ import { FileSystemError } from "../filesystem/types.js";
 import { joinPath } from "../filesystem/pathJoin.js";
 import { extractMarkdownLinks } from "./markdownLinks.js";
 
-/** Maximum size of each declared Markdown instruction source. */
+/** Maximum size of each analyzed Markdown documentation source. */
 export const MAX_INSTRUCTION_SOURCE_BYTES = 5_000_000;
 
 export interface DocumentationSourceResult {
@@ -46,7 +46,8 @@ export interface DeclaredMarkdownFileAnalysisResult {
 }
 
 /**
- * Checks local Markdown links in declared instruction sources. This is a
+ * Checks local Markdown links in documentation sources: declared instruction
+ * sources and, in repository scope, discovered Markdown files. This is a
  * read-only, deterministic analysis; remote/root-relative links and anchors are
  * deliberately outside ADR-0020's bounded scope.
  */
@@ -86,10 +87,10 @@ export async function analyzeDocumentation(
       diagnostics.push({
         code: "DOCUMENTATION_SOURCE_READ_FAILED",
         severity: "error",
-        summary: `Failed to inspect instruction source: ${sourcePath}`,
+        summary: `Failed to inspect documentation source: ${sourcePath}`,
         detail: error instanceof FileSystemError ? error.message : "Unknown file-system error.",
         sourcePath,
-        remediation: "Check that the declared instruction source is a readable text file.",
+        remediation: "Check that the documentation source is a readable text file.",
       });
       continue;
     }
@@ -102,10 +103,10 @@ export async function analyzeDocumentation(
       diagnostics.push({
         code: "DOCUMENTATION_SOURCE_READ_FAILED",
         severity: "error",
-        summary: `Failed to read instruction source: ${sourcePath}`,
+        summary: `Failed to read documentation source: ${sourcePath}`,
         detail: error instanceof FileSystemError ? error.message : "Unknown read error.",
         sourcePath,
-        remediation: "Check that the declared instruction source is a readable text file.",
+        remediation: "Check that the documentation source is a readable text file.",
       });
       continue;
     }

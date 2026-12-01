@@ -11,7 +11,7 @@ const repoRoot = process.cwd();
  * exclusion policy. If the walker and the documentation surface disagree, the
  * command is wrong; a separate traversal here would hide that.
  */
-describe("hand-written documentation links", () => {
+describe("repository documentation links", () => {
   it("scans the repository surface and reports no broken relative links", async () => {
     const scan = await scanRepositoryDocumentation(new NodeFileSystem(), repoRoot);
     expect(scan.truncated).toBe(false);
