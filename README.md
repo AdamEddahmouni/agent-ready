@@ -203,20 +203,20 @@ network access. The same contract produces the same result every time.
 
 The CLI ships **twelve real commands** — not documentation placeholders:
 
-| Command    | What it does                                                                       |
-| ---------- | ---------------------------------------------------------------------------------- |
-| `validate` | Discover, parse, and validate the contract                                         |
-| `inspect`  | Print the fully normalized contract                                                |
-| `generate` | Generate AGENTS.md, CLAUDE.md, .cursorrules, Copilot, and Gemini instruction files |
-| `check`    | Enforce protected paths against real Git changes                                   |
-| `analyze`  | Check instruction links, optional repository docs, and declared architecture files |
-| `schema`   | Print the bundled contract JSON Schema                                             |
-| `doctor`   | Inspect the host environment against contract requirements                         |
-| `explain`  | Print extended plain-language explanations of diagnostic codes                     |
-| `init`     | Scaffold a starter `agent-ready.yaml` from repository inspection                   |
-| `upgrade`  | Propose or apply safe, additive modernizations to an existing contract             |
-| `discover` | Build an evidence-bearing model of a repository, with or without a contract        |
-| `verify`   | Execute the contract's verification pipeline and record evidence                   |
+| Command    | What it does                                                                                     |
+| ---------- | ------------------------------------------------------------------------------------------------ |
+| `validate` | Discover, parse, and validate the contract                                                       |
+| `inspect`  | Print the fully normalized contract                                                              |
+| `generate` | Generate AGENTS.md, CLAUDE.md, .cursorrules, Copilot, and Gemini instruction files               |
+| `check`    | Enforce protected paths against real Git changes                                                 |
+| `analyze`  | Check instruction links, optional repository docs, and declared architecture/agent-context files |
+| `schema`   | Print the bundled contract JSON Schema                                                           |
+| `doctor`   | Inspect the host environment against contract requirements                                       |
+| `explain`  | Print extended plain-language explanations of diagnostic codes                                   |
+| `init`     | Scaffold a starter `agent-ready.yaml` from repository inspection                                 |
+| `upgrade`  | Propose or apply safe, additive modernizations to an existing contract                           |
+| `discover` | Build an evidence-bearing model of a repository, with or without a contract                      |
+| `verify`   | Execute the contract's verification pipeline and record evidence                                 |
 
 `discover` is the twelfth and the only one that works on a repository nobody
 has described: it reports what it can prove, cites the file for every claim,

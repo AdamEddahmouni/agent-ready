@@ -8,7 +8,7 @@ All notable changes to Agent-Ready are documented here. The project follows
 ### Added
 
 - `agent-ready analyze --scope repository`, an opt-in repository-wide Markdown
-  link check with bounded traversal, explicit generated/fixture exclusions, and
+  link check with bounded traversal, explicit directory exclusions, and
   two new diagnostics: `DOCUMENTATION_SCAN_TRUNCATED` (a scan bound fired) and
   `DOCUMENTATION_SCAN_FAILED` (a directory or file could not be inspected). The
   default `--scope declared` behavior is unchanged. See

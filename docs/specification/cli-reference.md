@@ -285,7 +285,7 @@ The bounded scanner recognizes inline links, image destinations, and reference
 definitions. Fenced code, inline code, URI-scheme links, protocol-relative
 links, root-relative URLs, and fragment/query-only destinations are ignored.
 For local links, fragments and queries are removed before resolving the target
-relative to the instruction source. Files and directories are both valid
+relative to the analyzed source. Files and directories are both valid
 targets. Traversal above the repository root is rejected.
 
 **Human output** (success):
@@ -322,6 +322,7 @@ the scanned files.` and a `DOCUMENTATION_SCAN_TRUNCATED` warning follows.
       "column": 12
     }
   ],
+  "declaredFiles": [],
   "diagnostics": [{ "code": "DOCUMENTATION_LINK_BROKEN", "severity": "error", "...": "..." }]
 }
 ```
