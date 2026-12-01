@@ -412,8 +412,8 @@ export const EXPLANATION_REGISTRY: ReadonlyMap<DiagnosticCode, Explanation> = ne
   [
     "DOCUMENTATION_SOURCE_READ_FAILED",
     {
-      what: "`agent-ready analyze` tried to read an analyzed documentation source file (declared or discovered in repository scope) but the filesystem returned an error — the file was available when the run began but became unreadable before analysis.",
-      why: "This is a rare race condition where a file is removed or its permissions change between discovery/validation and analysis.",
+      what: "`agent-ready analyze` tried to inspect or read an analyzed documentation source file (declared or discovered in repository scope) but the filesystem returned an error.",
+      why: "The source may be missing, inaccessible, or change permissions between discovery/validation and analysis. The command cannot claim to have analyzed a source it could not read.",
       fix: "1. Check that the file still exists and is readable.\n2. Re-run `agent-ready analyze` — it may have been transient.",
     },
   ],
