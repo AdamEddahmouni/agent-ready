@@ -239,7 +239,7 @@ before Git was ever consulted (e.g. an invalid contract).
 Runs the same contract pipeline as `validate`, then checks its
 repository-relative Markdown link destinations. By default (`--scope declared`)
 it reads each file declared in `instructions.sources`. With
-`--scope repository` it also scans the hand-written Markdown documentation
+`--scope repository` it also scans the repository Markdown documentation
 surface with a bounded walk, and checks the union of both sets. It is read-only:
 it never invokes Git, executes contract commands, follows remote links, or
 rewrites documentation. See
@@ -254,13 +254,19 @@ bound reports `DOCUMENTATION_SCAN_TRUNCATED` and returns `truncated: true`.
 An unreadable directory or file reports `DOCUMENTATION_SCAN_FAILED` and fails
 the command. A contract is still required in both scopes.
 
-Each analyzed source is inspected before reading and must not exceed 5,000,000
-bytes; larger files fail with `INSTRUCTION_SOURCE_TOO_LARGE`. It also checks
+Declared instruction sources are inspected before reading and must not exceed
+5,000,000 bytes; a larger declared source fails with
+`INSTRUCTION_SOURCE_TOO_LARGE`. In repository scope, a discovered Markdown file
+above the same limit is skipped and reported with
+`DOCUMENTATION_SCAN_TRUNCATED` and `truncated: true` instead of failing the
+command. A declared source that is also discovered and exceeds the limit is
+reported by both the declared-source error and the scan warning. It also checks
 that every `architecture.key_decisions[].file` and `agents.context_files[]`
 reference exists as a regular file. Those references are not parsed for links;
 they are bounded context references only. JSON output adds `declaredFiles`,
 each with `kind`, `path`, and `exists`, plus the top-level `scope` and
-`truncated` fields.
+`truncated` fields. On a contract-load failure the JSON envelope also includes
+`scope` and `truncated`; `truncated` is `false` because no scan ran.
 
 ```bash
 agent-ready analyze
@@ -289,7 +295,11 @@ No documentation drift found.
   scope: declared
   instruction sources checked: 2
   local links checked: 14
+  declared architecture/context files checked: 5
 ```
+
+When the scan is truncated, the headline reads `No documentation drift found in
+the scanned files.` and a `DOCUMENTATION_SCAN_TRUNCATED` warning follows.
 
 **JSON output** (broken link):
 

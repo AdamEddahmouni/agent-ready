@@ -31,6 +31,12 @@ const EXCLUDED_DIRECTORY_NAMES: ReadonlySet<string> = new Set([
 export type DocumentationScanTruncationReason =
   "bytes" | "depth" | "directory-unreadable" | "file-unreadable" | "files" | "oversized-file";
 
+/** Reasons that produce a truncation warning; unreadable paths error instead. */
+type DocumentationScanWarningReason = Exclude<
+  DocumentationScanTruncationReason,
+  "directory-unreadable" | "file-unreadable"
+>;
+
 export interface DocumentationScanLimits {
   /** Maximum directory levels below the repository root. */
   readonly maxDepth: number;
@@ -50,7 +56,10 @@ export const DEFAULT_DOCUMENTATION_SCAN_LIMITS: DocumentationScanLimits = {
 };
 
 export interface RepositoryDocumentationScan {
-  /** Repository-relative `.md` paths, in deterministic code-unit order. */
+  /**
+   * Repository-relative `.md` paths, in deterministic depth-first walk order
+   * (directory entries are sorted by name).
+   */
   readonly files: readonly string[];
   readonly totalBytes: number;
   /**
@@ -68,7 +77,9 @@ interface TruncationDetail {
 }
 
 /**
- * Lists the hand-written Markdown documentation surface of a repository.
+ * Lists the repository Markdown documentation surface: every `.md` file outside
+ * the excluded directories, including generated reports and fixtures that are
+ * not under an excluded tree.
  *
  * The walk uses only `FileSystem.listDirectory` and `FileSystem.stat`, so it
  * never reads file contents, writes, executes commands, or follows symbolic
@@ -206,7 +217,7 @@ export async function scanRepositoryDocumentation(
     "depth",
     "files",
     "oversized-file",
-  ] as const satisfies readonly DocumentationScanTruncationReason[]) {
+  ] as const satisfies readonly DocumentationScanWarningReason[]) {
     if (!reasons.has(reason)) continue;
     const detail = truncationDetails.get(reason) ?? {};
     diagnostics.push(truncationDiagnostic(reason, detail, limits));
@@ -228,7 +239,7 @@ function isExcludedDirectory(name: string): boolean {
 }
 
 function truncationDiagnostic(
-  reason: DocumentationScanTruncationReason,
+  reason: DocumentationScanWarningReason,
   detail: TruncationDetail,
   limits: DocumentationScanLimits,
 ): Diagnostic {
@@ -246,7 +257,7 @@ function truncationDiagnostic(
 }
 
 function describeTruncation(
-  reason: DocumentationScanTruncationReason,
+  reason: DocumentationScanWarningReason,
   detail: TruncationDetail,
   limits: DocumentationScanLimits,
 ): { summary: string; bound: string | number; metadata: Record<string, string | number> } {
@@ -281,10 +292,5 @@ function describeTruncation(
           ...(detail.path !== undefined && { path: detail.path }),
         },
       };
-    case "directory-unreadable":
-    case "file-unreadable":
-      // These produce an error diagnostic at the point of failure; the warning
-      // path is unreachable for them by construction.
-      return { summary: "an entry could not be inspected", bound: 0, metadata: {} };
   }
 }

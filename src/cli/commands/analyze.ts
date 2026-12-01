@@ -19,8 +19,8 @@ export interface AnalyzeArgs {
   readonly config?: string;
   /**
    * `declared` (default) checks only `instructions.sources`.
-   * `repository` additionally scans the hand-written Markdown documentation
-   * surface of the repository with the bounded walker in
+   * `repository` additionally scans the repository Markdown documentation
+   * surface with the bounded walker in
    * `src/analyze/repositoryDocs.ts`.
    */
   readonly scope?: AnalyzeScope;
@@ -40,7 +40,12 @@ export async function runAnalyze(
     startDir,
     ...(args.config !== undefined && { explicitConfigPath: args.config }),
   });
-  if (!result.ok) return finish(args, result.diagnostics);
+  if (!result.ok) {
+    return finish(args, result.diagnostics, {
+      scope: args.scope ?? "declared",
+      truncated: false,
+    });
+  }
 
   const { contract, contractPath, repoRoot } = result.value;
   const scope = args.scope ?? "declared";
@@ -152,7 +157,9 @@ function finish(
 
   if (ok) {
     const lines = [
-      "No documentation drift found.",
+      context.truncated === true
+        ? "No documentation drift found in the scanned files."
+        : "No documentation drift found.",
       `  scope: ${scope}`,
       `  ${
         scope === "repository" ? "documentation files checked" : "instruction sources checked"

@@ -20,8 +20,8 @@ recorded the consequence: an independent link check found thirteen broken
 relative links in historical ADRs while `analyze` reported `ok: true`.
 
 That evidence has since been acted on outside the command. `main` carries
-`tests/integration/documentationLinks.test.ts`, which walks every hand-written
-Markdown file outside generated trees and asserts zero broken relative links;
+`tests/integration/documentationLinks.test.ts`, which walks every repository
+Markdown file outside the excluded trees and asserts zero broken relative links;
 the named ADR links now resolve. The test proves the surface but is not the
 product: the only way to get the same answer is to duplicate the test's
 traversal, and `agent-ready analyze` still validates only what a maintainer
@@ -79,7 +79,9 @@ root-relative links the existing link scanner already ignores.
 Exclusion by directory name is chosen over reading `.gitignore` or inspecting
 file contents. `.gitignore` describes what Git tracks, not what a maintainer
 considers documentation, and a content heuristic would make the surface depend
-on bytes the scan has not read yet.
+on bytes the scan has not read yet. Markdown outside an excluded directory is
+in scope even when it is generated (for example benchmark reports and
+fixtures); the walker does not inspect content to decide.
 
 ### 4. Incomplete coverage is explicit, never silent
 
@@ -92,7 +94,7 @@ directory or file reports that fact:
   `truncated: true` and the reasons.
 - `DOCUMENTATION_SCAN_FAILED` — error; a directory or file could not be
   inspected. The scan cannot claim coverage it did not achieve, so this fails
-  the command through the existing exit-code mapping in ADR-0008.
+  the command with exit code 2 through the existing mapping in ADR-0008.
 
 Broken links keep the existing diagnostics and error severity. No new
 link-diagnostic code is introduced.
@@ -100,7 +102,7 @@ link-diagnostic code is introduced.
 ### 5. JSON output grows additively
 
 `analyze --json` adds two top-level fields, `scope` and `truncated`, in both
-scopes. The existing `sources`, `linksChecked`, `findings`, and `declaredFiles`
+scopes and on contract-load failures (where `truncated` is `false`). The existing `sources`, `linksChecked`, `findings`, and `declaredFiles`
 shapes are unchanged, and `--scope declared` produces the same diagnostics and
 findings as before. Additive JSON changes are minor-version-safe under
 [ADR-0009](0009-pre-1.0-stability-policy.md). Human-readable text is not a
@@ -144,7 +146,7 @@ deterministically without reading prose.
 ## Consequences
 
 - A maintainer can now get the answer the integration test already proves:
-  `agent-ready analyze --scope repository` reports broken hand-written
+  `agent-ready analyze --scope repository` reports broken repository
   documentation links without registering every file.
 - Nothing changes for existing users: the default scope and every existing
   diagnostic are untouched.
@@ -161,6 +163,6 @@ deterministically without reading prose.
 
 Revisit this decision if maintainers need `analyze` to work without a contract
 or against an explicit root (the deferred mode), if real repositories show the
-excluded-directory policy hiding hand-written documentation, or if a truncated
+excluded-directory policy hiding documentation, or if a truncated
 scan becomes common enough that the default bounds need raising. Any change to
 a default bound or exclusion must update the scan tests and this record.
