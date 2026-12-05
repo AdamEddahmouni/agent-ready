@@ -3,8 +3,18 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { CONDITIONS, loadProtocol, repositoryById, taskById } from "./harness/protocol.js";
-import type { Condition, ProtocolBundle, TaskDefinition } from "./harness/types.js";
+import {
+  CONDITIONS,
+  loadProtocolForVersion,
+  repositoryById,
+  taskById,
+} from "./harness/protocol.js";
+import type {
+  Condition,
+  ProtocolBundle,
+  ProtocolVersion,
+  TaskDefinition,
+} from "./harness/types.js";
 import {
   loadRunManifest,
   validateRunManifestAgainstProtocol,
@@ -26,7 +36,7 @@ export interface PilotSelection {
 }
 
 export interface PilotPlan {
-  readonly protocolVersion: 1;
+  readonly protocolVersion: ProtocolVersion;
   readonly runManifestId: string;
   readonly randomizationSeed: string;
   readonly counts: {
@@ -118,7 +128,9 @@ export function selectPilot(
     }
   } else {
     const repositoryId = selection.repositoryId ?? protocol.repositories[0]?.id;
-    if (repositoryId === undefined) throw new Error("protocol v1 has no repositories");
+    if (repositoryId === undefined) {
+      throw new Error(`protocol v${String(protocol.manifest.protocolVersion)} has no repositories`);
+    }
     const repository = repositoryById(protocol, repositoryId);
     task = firstTaskForRepository(protocol, repository.id);
   }
@@ -142,6 +154,20 @@ export function selectPilot(
   };
 }
 
+/**
+ * Loads a manifest, selects the protocol version it declares, and builds the
+ * dry-run plan. Keeping the load order here lets the CLI and tests share the
+ * exact path that v3 requires.
+ */
+export async function loadPilotPlan(
+  manifestPath: string,
+  selection: PilotSelection = {},
+): Promise<PilotPlan> {
+  const manifest = await loadRunManifest(manifestPath);
+  const protocol = await loadProtocolForVersion(manifest.protocolVersion);
+  return buildPilotPlan(manifest, protocol, selection);
+}
+
 /** Builds a deterministic dry-run plan without invoking a model or network. */
 export function buildPilotPlan(
   manifest: RunManifest,
@@ -163,7 +189,7 @@ export function buildPilotPlan(
     );
   }
   return {
-    protocolVersion: 1,
+    protocolVersion: manifest.protocolVersion,
     runManifestId: manifest.id,
     randomizationSeed: manifest.randomizationSeed,
     counts: {
@@ -255,9 +281,7 @@ async function main(): Promise<void> {
     }
   }
 
-  const protocol = await loadProtocol();
-  const manifest = await loadRunManifest(values.manifest);
-  const plan = buildPilotPlan(manifest, protocol, {
+  const plan = await loadPilotPlan(values.manifest, {
     ...(values.repository !== undefined && { repositoryId: values.repository }),
     ...(values.task !== undefined && { taskId: values.task }),
     ...(runIndex !== undefined && { runIndex }),
