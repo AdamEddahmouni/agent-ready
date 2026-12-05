@@ -80,25 +80,25 @@ how agents should work:
 
 ## Current Metrics
 
-**Verification date: 2026-08-05.**
+**Verification date: 2026-12-05.**
 
 All values below were read directly from the GitHub REST API, the npm
 registry API, or reproducible local commands on that date. They change
 over time; re-verify before quoting them anywhere.
 
-| Metric                                     | Value                                     | Classification | Notes                                                                |
-| ------------------------------------------ | ----------------------------------------- | -------------- | -------------------------------------------------------------------- |
-| GitHub stars                               | 1                                         | Verified       | —                                                                    |
-| GitHub forks                               | 0                                         | Verified       | —                                                                    |
-| Listed contributors                        | 2 (`AdamEddahmouni`, `dependabot[bot]`)   | Verified       | `dependabot[bot]` is automation, not a person                        |
-| GitHub releases                            | 11                                        | Verified       | `v0.1.0` through `v0.6.1`, including prereleases                     |
-| npm weekly downloads                       | 12 (rolling 7 days, queried 2026-08-05)   | Verified       | See download-count warning below                                     |
-| npm monthly downloads                      | 955 (rolling 30 days, queried 2026-08-05) | Verified       | See download-count warning below                                     |
-| GitHub dependent repositories              | Unknown                                   | Unknown        | GitHub code-search API requires authentication for this query        |
-| npm dependent packages                     | Unknown                                   | Unknown        | No reliable public API for reverse dependencies was verified         |
-| Externally owned public integrations       | None                                      | Not claimed    | No third-party repository using Agent-Ready has been identified      |
-| Externally submitted merged pull requests  | None                                      | Not claimed    | All merged PRs are maintainer-authored or automated dependency bumps |
-| Externally submitted issues or discussions | None                                      | Not claimed    | All open GitHub items are PRs, not issues                            |
+| Metric                                     | Value                                    | Classification | Notes                                                                |
+| ------------------------------------------ | ---------------------------------------- | -------------- | -------------------------------------------------------------------- |
+| GitHub stars                               | 1                                        | Verified       | —                                                                    |
+| GitHub forks                               | 0                                        | Verified       | —                                                                    |
+| Listed contributors                        | 2 (`AdamEddahmouni`, `dependabot[bot]`)  | Verified       | `dependabot[bot]` is automation, not a person                        |
+| GitHub releases                            | 12                                       | Verified       | `v0.1.0` through `v0.7.0`, including prereleases                     |
+| npm weekly downloads                       | 35 (rolling 7 days, queried 2026-12-05)  | Verified       | See download-count warning below                                     |
+| npm monthly downloads                      | 77 (rolling 30 days, queried 2026-12-05) | Verified       | See download-count warning below                                     |
+| GitHub dependent repositories              | Unknown                                  | Unknown        | GitHub code-search API requires authentication for this query        |
+| npm dependent packages                     | Unknown                                  | Unknown        | No reliable public API for reverse dependencies was verified         |
+| Externally owned public integrations       | None                                     | Not claimed    | No third-party repository using Agent-Ready has been identified      |
+| Externally submitted merged pull requests  | None                                     | Not claimed    | All merged PRs are maintainer-authored or automated dependency bumps |
+| Externally submitted issues or discussions | None                                     | Not claimed    | All open GitHub items are PRs, not issues                            |
 
 > **Warning about download counts.** Registry download counts include
 > CI pipelines, automated installation scripts, caching and mirroring
@@ -157,7 +157,7 @@ Adam Eddahmouni is currently the sole maintainer and is responsible for:
   `discover`) and the public API.
 - **Adapter development** — the five agent-instruction renderers.
 - **Documentation** — specification docs, ADRs, roadmap, threat model.
-- **Testing** — 1,037 automated tests across 64 files (measured 2026-11-20).
+- **Testing** — 1,162 automated tests across 81 files (measured 2026-12-05).
 - **Release management** — npm publication, GitHub Releases, changelog.
 - **Issue triage** — currently minimal by volume; no external issue
   traffic yet.
