@@ -23,7 +23,7 @@ Every fact here carries one of these classifications:
 Agent-Ready is an **early-stage open-source developer tool under active
 development** by a single maintainer. The contract schema and CLI are
 stable enough for evaluation and daily use (pre-1.0; current stable
-release `0.6.1`, published with a GitHub-verified signed tag), but the
+release `0.7.0`, published with a GitHub-verified signed tag), but the
 project has **no confirmed external
 adopters** yet and makes no claim otherwise.
 
@@ -69,13 +69,13 @@ how agents should work:
 | Fact                      | Value                                                                                      | Classification                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
 | GitHub repository         | [AdamEddahmouni/agent-ready](https://github.com/AdamEddahmouni/agent-ready)                | Verified (public, queried 2026-08-04)                                            |
-| npm package               | [`@adameddahmouni/agent-ready`](https://www.npmjs.com/package/@adameddahmouni/agent-ready) | Verified (npm registry `latest` = `0.6.1`, queried 2026-08-05)                   |
-| Current published version | `0.6.1`                                                                                    | Verified (npm `latest` dist-tag and GitHub release `v0.6.1`, checked 2026-08-05) |
+| npm package               | [`@adameddahmouni/agent-ready`](https://www.npmjs.com/package/@adameddahmouni/agent-ready) | Verified (npm registry `latest` = `0.7.0`, queried 2026-12-05)                   |
+| Current published version | `0.7.0`                                                                                    | Verified (npm `latest` dist-tag and GitHub release `v0.7.0`, checked 2026-12-05) |
 | Repository source version | `0.7.0`                                                                                    | Verified (package.json on `main`, checked 2026-12-05)                            |
-| Signed release tag        | `v0.6.1`, GitHub-verified SSH signature                                                    | Verified (GitHub tag object `verification.verified = true`, 2026-08-05)          |
+| Signed release tag        | `v0.7.0`, GitHub-verified SSH signature                                                    | Verified (GitHub tag object `verification.verified = true`, 2026-12-05)          |
 | License                   | Apache-2.0                                                                                 | Verified (LICENSE file, GitHub metadata)                                         |
 | First public release      | `v0.1.0` (2026-07-06)                                                                      | Verified (GitHub release date)                                                   |
-| Latest public release     | `v0.6.1` (2026-08-05)                                                                      | Verified (GitHub release date)                                                   |
+| Latest public release     | `v0.7.0` (2026-12-05)                                                                      | Verified (GitHub release date)                                                   |
 | Supported runtime         | Node.js `>=20.0.0`                                                                         | Verified (package.json `engines`)                                                |     | Installation command | `npm install --save-dev @adameddahmouni/agent-ready` | Verified (package exists on npm; command matches README and adoption guide) |
 
 ## Current Metrics
