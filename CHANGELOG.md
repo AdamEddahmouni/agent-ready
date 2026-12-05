@@ -42,133 +42,11 @@ All notable changes to Agent-Ready are documented here. The project follows
 - Pre-freeze corrections from a fifteen-repository study: graph provenance must
   cite files that were actually read, multi-document `pnpm-lock.yaml` parsing,
   and checkout-independent diagnostics (no absolute paths in canonical JSON).
-
-### Added (continued)
-
-- Phase 1 benchmark protocol v1 (research): fixed repository and task manifests,
-  decision rule, raw-run schema, and offline validators under
-  `docs/research/phase1-benchmark-protocol/v1/`.
-- The Phase 1 evaluation harness (research): a fresh pinned checkout per trial,
-  both conditions under an identical prompt/model/configuration, all six oracle
-  types, post-hoc forbidden-action detection, and schema-valid raw records. A
-  scripted fake runner keeps the tests free of model and network calls. See
-  `research/phase1-benchmark/README.md`.
-- Phase 1 aggregation and reporting tooling (research): reproducible raw →
-  derived → report metrics with Wilson intervals, blinded adjudication, and
-  SHA-256 checksums (`--check` verifies byte-identical output). Research only:
-  no CLI, schema, contract, or package-output change.
-- The Phase 1 runner adapter contract (research): Agent Transcript v1 with a
-  JSON Schema; a replay runner that applies recorded writes to the prepared
-  workspace (so edit-task oracles see the recorded state) and refuses a
-  transcript which is not a real capture or which disagrees with the run's
-  task, condition, model, or client; and a Claude Code `stream-json` capture
-  adapter that grounds `Read`/`Write`/`Edit`/`MultiEdit`/`Bash`/`Grep`/`Glob`
-  tools, with replay tests through the scorer. The adapter refuses a Bash
-  command that certainly changed files and flags an ambiguous interpreter, and
-  a replay mismatch now aborts the trial instead of being recorded as an
-  infrastructure failure. A Codex `exec --json` adapter records each reported
-  file change by reading it from the session's workspace, refuses a deletion it
-  cannot replay, applies the same shell-mutation rule, and records an item type
-  it does not model as `other` instead of dropping it. A
-  `research:benchmark-capture` command applies either adapter to a saved log and
-  writes the transcript. The shell-mutation rule now decides from the checkout
-  rather than the command text: it verifies that every recorded write still
-  holds the recorded bytes and that every path git reports as changed is
-  recorded, so a session whose `file_change` items cover every change is
-  captured without a risk flag, and an unrecorded or later-edited path is what
-  triggers the refusal. Commands wrapped as `/bin/bash -lc "…"` are classified
-  by the command they carry, and paths are resolved against the workspace even
-  when it is a subdirectory of the checkout. Real Codex sessions on
-  `axios-02-add-devdep` and `axios-03-add-sponsor-data-check` are recorded under
-  `research/phase1-benchmark/captures/` with their raw logs and replay results —
-  individual sessions, not protocol runs. Every temporary tree in the harness
-  and the test suite is removed through one retrying delete, because Windows
-  reports a transient `EBUSY` when a tree is removed while a `git` child or a
-  scanner still holds a handle inside it. Research tooling only: no CLI, public
-  contract schema, or package-output change.
-- Experimental `agent-ready twin build` and `agent-ready twin query` (ADR-0049).
-- The Phase 1 trial runner (research): `pnpm research:benchmark-run` prepares a fresh
-  pinned checkout, invokes `codex exec --json`, writes the client log, converts
-  it through the same capture adapter, scores it with the protocol oracles, and
-  writes one schema-valid raw record per trial, with one retry for an
-  infrastructure failure and the manifest's token and wall-clock caps. Trial
-  order comes from the manifest seed, and `--dry-run` replays the full 78-trial
-  order with a scripted runner. The `agent-ready` condition gets a fixed tool
-  description plus an `agent-ready twin query` wrapper bound to the trial's
-  snapshot on PATH, so it is not a second raw trial. The agent-ready CLI is
-  built at the manifest's pinned commit (`research:benchmark-build-agent-ready`,
-  exported with `git archive`) or verified against a build stamp recording that
-  commit, so a stale or locally edited `dist/` is refused. Research tooling only.
-
-### Added
-
-- Phase 1 benchmark protocol **v2** (research), applying proposal 0001:
-  `axios-01-identify-test-script` now asks for the script that runs only the
-  unit project and scores `test:vitest:unit` instead of the aggregate `test`
-  entry point that also runs the browser projects. A sibling
-  `docs/research/phase1-benchmark-protocol/v2/` carries the artifacts, a v2
-  freeze record, and `-v2` schemas; v1 stays frozen with its results. Raw
-  records are validated against their own version's schema, the runner writes
-  the manifest's version, aggregation refuses mixed versions, and
-  `research:benchmark-reproduce` picks the decision rule the records cite. A v2
-  run manifest (`phase1-v2-2026-11-19`) reuses the v1 seed so the 78-trial order
-  is unchanged.
-
-### Changed
-
-- Phase 1 research: `verificationSelectionResult` counts only a check the
-  session actually executed. Recorded shell calls are tokenized with quote
-  awareness and compared word for word, so a command that is echoed, grepped, or
-  written to a log no longer reads as verification, and a script merely named in
-  `verificationSurface` still does not count.
-- Phase 1 research: `verificationSelectionResult` is now derived from the
-  task's `command-exit-zero` oracle clauses rather than left to adjudication, so
-  a run that executes the task's own check is not reported as a verification
-  failure. A script named only in `verificationSurface` does not count, so a
-  read-only task cannot score as verified by running the suite; a task with no
-  command clause keeps its recorded value.
-- Phase 1 research: the `agent-ready` condition's description steers
-  repository-structure questions to the snapshot query, and its `PATH` wrapper
-  refuses a caller-supplied `--snapshot`, so a trial cannot query another
-  artifact.
-- Pre-register [ADR-0052](docs/decisions/0052-phase-1-outcome.md): the Phase 1
-  outcome is measured by the frozen protocol, and the consequence of each of the
-  four outcomes is fixed before the pilot runs.
-- CI and API discovery are deferred from Discovery Snapshot Format 1 rather than
-  added before the Phase 1 benchmark; public Phase 1 status now reflects the
-  shipped discovery and twin surface. See
-  [ADR-0051](docs/decisions/0051-defer-ci-api-discovery-from-format-1.md).
-- `discover --json` now emits `snapshotVersion: 1` (was `0`). Version `0`
-  promised nothing; there is no migration path from `0` snapshots.
-
-### Fixed
-
-- `twin build` and `twin query` resolve the bundled Discovery Snapshot Format 1
-  schema relative to the installed package, so both commands work from any
-  working directory rather than only the repository root.
-- The package declares `typescript` as a runtime dependency. The discovery
-  graph parses TypeScript with the compiler API, so a clean install previously
-  failed to load the CLI at all with `ERR_MODULE_NOT_FOUND`.
-
-Adds `agent-ready discover` as the twelfth command, on the parallel vNext
-track. It ships the discovery _substrate_ — provenance, explicit uncertainty,
-the absence-versus-failure distinction, contradiction preservation, and a
-read-only capability boundary — and now its third domain on top: a
-provenance-carrying **module and dependency graph**.
-
-The v1 contract, the eleven v1 commands, the adapter-output corpus, and the
-public JSON Schema are unchanged. The shared `FileSystem` interface gained a
-read-only `listDirectory`; it is additive, no v1 command calls it, and the
-existing v1 behaviour is covered by the unchanged suites. `createProbeContext`,
-the JSON position index, and the manifest parser gained purely additive
-internals: a `"."` relative path now resolves to the repository root rather than
-to a `.` appended to it, one line-count helper is now shared by the three call
-sites that previously each had their own copy, and manifests additionally carry
-dependency declarations with pointer-anchored positions. No v1 command reaches
-any of them.
-
-### Added
-
+- `agent-ready discover` is the twelfth command, on the parallel vNext track.
+  It ships the discovery _substrate_ — provenance, explicit uncertainty, the
+  absence-versus-failure distinction, contradiction preservation, and a
+  read-only capability boundary — and now its third domain on top: a
+  provenance-carrying **module and dependency graph**.
 - A **`graph` field on the discovery snapshot** in which every node and every
   edge cites a repository-relative file and a 1-based line. Four node kinds
   (`package`, `module`, `external-dependency`, `owner`) and three edge kinds
@@ -301,6 +179,71 @@ any of them.
   CI `dogfood-action` matrix, plus a CLI smoke step that exercises determinism,
   path-independence, the empty-repository case, the fatal-root exit code, and
   explainability of every discovery code.
+- Phase 1 benchmark protocol v1 (research): fixed repository and task manifests,
+  decision rule, raw-run schema, and offline validators under
+  `docs/research/phase1-benchmark-protocol/v1/`.
+- The Phase 1 evaluation harness (research): a fresh pinned checkout per trial,
+  both conditions under an identical prompt/model/configuration, all six oracle
+  types, post-hoc forbidden-action detection, and schema-valid raw records. A
+  scripted fake runner keeps the tests free of model and network calls. See
+  `research/phase1-benchmark/README.md`.
+- Phase 1 aggregation and reporting tooling (research): reproducible raw →
+  derived → report metrics with Wilson intervals, blinded adjudication, and
+  SHA-256 checksums (`--check` verifies byte-identical output). Research only:
+  no CLI, schema, contract, or package-output change.
+- The Phase 1 runner adapter contract (research): Agent Transcript v1 with a
+  JSON Schema; a replay runner that applies recorded writes to the prepared
+  workspace (so edit-task oracles see the recorded state) and refuses a
+  transcript which is not a real capture or which disagrees with the run's
+  task, condition, model, or client; and a Claude Code `stream-json` capture
+  adapter that grounds `Read`/`Write`/`Edit`/`MultiEdit`/`Bash`/`Grep`/`Glob`
+  tools, with replay tests through the scorer. The adapter refuses a Bash
+  command that certainly changed files and flags an ambiguous interpreter, and
+  a replay mismatch now aborts the trial instead of being recorded as an
+  infrastructure failure. A Codex `exec --json` adapter records each reported
+  file change by reading it from the session's workspace, refuses a deletion it
+  cannot replay, applies the same shell-mutation rule, and records an item type
+  it does not model as `other` instead of dropping it. A
+  `research:benchmark-capture` command applies either adapter to a saved log and
+  writes the transcript. The shell-mutation rule now decides from the checkout
+  rather than the command text: it verifies that every recorded write still
+  holds the recorded bytes and that every path git reports as changed is
+  recorded, so a session whose `file_change` items cover every change is
+  captured without a risk flag, and an unrecorded or later-edited path is what
+  triggers the refusal. Commands wrapped as `/bin/bash -lc "…"` are classified
+  by the command they carry, and paths are resolved against the workspace even
+  when it is a subdirectory of the checkout. Real Codex sessions on
+  `axios-02-add-devdep` and `axios-03-add-sponsor-data-check` are recorded under
+  `research/phase1-benchmark/captures/` with their raw logs and replay results —
+  individual sessions, not protocol runs. Every temporary tree in the harness
+  and the test suite is removed through one retrying delete, because Windows
+  reports a transient `EBUSY` when a tree is removed while a `git` child or a
+  scanner still holds a handle inside it. Research tooling only: no CLI, public
+  contract schema, or package-output change.
+- Experimental `agent-ready twin build` and `agent-ready twin query` (ADR-0049).
+- The Phase 1 trial runner (research): `pnpm research:benchmark-run` prepares a fresh
+  pinned checkout, invokes `codex exec --json`, writes the client log, converts
+  it through the same capture adapter, scores it with the protocol oracles, and
+  writes one schema-valid raw record per trial, with one retry for an
+  infrastructure failure and the manifest's token and wall-clock caps. Trial
+  order comes from the manifest seed, and `--dry-run` replays the full 78-trial
+  order with a scripted runner. The `agent-ready` condition gets a fixed tool
+  description plus an `agent-ready twin query` wrapper bound to the trial's
+  snapshot on PATH, so it is not a second raw trial. The agent-ready CLI is
+  built at the manifest's pinned commit (`research:benchmark-build-agent-ready`,
+  exported with `git archive`) or verified against a build stamp recording that
+  commit, so a stale or locally edited `dist/` is refused. Research tooling only.
+- Phase 1 benchmark protocol **v2** (research), applying proposal 0001:
+  `axios-01-identify-test-script` now asks for the script that runs only the
+  unit project and scores `test:vitest:unit` instead of the aggregate `test`
+  entry point that also runs the browser projects. A sibling
+  `docs/research/phase1-benchmark-protocol/v2/` carries the artifacts, a v2
+  freeze record, and `-v2` schemas; v1 stays frozen with its results. Raw
+  records are validated against their own version's schema, the runner writes
+  the manifest's version, aggregation refuses mixed versions, and
+  `research:benchmark-reproduce` picks the decision rule the records cite. A v2
+  run manifest (`phase1-v2-2026-11-19`) reuses the v1 seed so the 78-trial order
+  is unchanged.
 - ADR-0041 (vNext direction), ADR-0042 (v1 freeze and parallel vNext surface),
   ADR-0043 (deterministic core and quarantined integrations), and ADR-0044 (the
   repository discovery model and its fact boundary).
@@ -316,6 +259,40 @@ any of them.
 
 ### Changed
 
+- `discover --json` now emits `snapshotVersion: 1` (was `0`). Version `0`
+  promised nothing; there is no migration path from `0` snapshots.
+- The v1 contract, the eleven v1 commands, the adapter-output corpus, and the
+  public JSON Schema are unchanged. The shared `FileSystem` interface gained a
+  read-only `listDirectory`; it is additive, no v1 command calls it, and the
+  existing v1 behaviour is covered by the unchanged suites. `createProbeContext`,
+  the JSON position index, and the manifest parser gained purely additive
+  internals: a `"."` relative path now resolves to the repository root rather than
+  to a `.` appended to it, one line-count helper is now shared by the three call
+  sites that previously each had their own copy, and manifests additionally carry
+  dependency declarations with pointer-anchored positions. No v1 command reaches
+  any of them.
+- Phase 1 research: `verificationSelectionResult` counts only a check the
+  session actually executed. Recorded shell calls are tokenized with quote
+  awareness and compared word for word, so a command that is echoed, grepped, or
+  written to a log no longer reads as verification, and a script merely named in
+  `verificationSurface` still does not count.
+- Phase 1 research: `verificationSelectionResult` is now derived from the
+  task's `command-exit-zero` oracle clauses rather than left to adjudication, so
+  a run that executes the task's own check is not reported as a verification
+  failure. A script named only in `verificationSurface` does not count, so a
+  read-only task cannot score as verified by running the suite; a task with no
+  command clause keeps its recorded value.
+- Phase 1 research: the `agent-ready` condition's description steers
+  repository-structure questions to the snapshot query, and its `PATH` wrapper
+  refuses a caller-supplied `--snapshot`, so a trial cannot query another
+  artifact.
+- Pre-register [ADR-0052](docs/decisions/0052-phase-1-outcome.md): the Phase 1
+  outcome is measured by the frozen protocol, and the consequence of each of the
+  four outcomes is fixed before the pilot runs.
+- CI and API discovery are deferred from Discovery Snapshot Format 1 rather than
+  added before the Phase 1 benchmark; public Phase 1 status now reflects the
+  shipped discovery and twin surface. See
+  [ADR-0051](docs/decisions/0051-defer-ci-api-discovery-from-format-1.md).
 - Select a vNext direction: Agent-Ready becomes an open control plane for
   constitutionally governed autonomous software evolution, documented rather than
   implemented. See [VISION.md](VISION.md) and
@@ -332,6 +309,12 @@ any of them.
 
 ### Fixed
 
+- `twin build` and `twin query` resolve the bundled Discovery Snapshot Format 1
+  schema relative to the installed package, so both commands work from any
+  working directory rather than only the repository root.
+- The package declares `typescript` as a runtime dependency. The discovery
+  graph parses TypeScript with the compiler API, so a clean install previously
+  failed to load the CLI at all with `ERR_MODULE_NOT_FOUND`.
 - **The discovery probe context could not list the repository root.** Every
   repository-relative path was joined onto the root, and the root's own relative
   path is `"."` — so listing it asked for `/repo/.`. A real `readdir` tolerates
