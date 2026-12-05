@@ -47,7 +47,9 @@
   },
   "budgets": {
     "maxTotalTokens": 0,
-    "maxTotalCostUsd": 0
+    "maxTotalCostUsd": 0,
+    "maxTotalWallClockMinutes": 0,
+    "maxInfrastructureRetriesPerTrial": 0
   },
   "randomizationSeed": "REPLACE_WITH_RANDOMIZATION_SEED",
   "notes": "Template for protocol v3 only. Select the official run, model, environment, immutable commit, real budgets and seed before committing. Prior v1/v2 run manifests and results stay unchanged."

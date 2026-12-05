@@ -11,7 +11,7 @@ import type { ProtocolVersion } from "./types.js";
  * run instead of being repaired or defaulted.
  */
 
-const RUN_MANIFEST_SCHEMA_PATHS: Readonly<Record<ProtocolVersion, string>> = {
+export const RUN_MANIFEST_SCHEMA_PATHS: Readonly<Record<ProtocolVersion, string>> = {
   1: fileURLToPath(
     new URL(
       "../../../schemas/research/phase1-benchmark-run-manifest-v1.schema.json",

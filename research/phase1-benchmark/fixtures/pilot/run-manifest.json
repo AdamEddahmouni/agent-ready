@@ -47,7 +47,8 @@
   },
   "budgets": {
     "maxTotalTokens": 1000000,
-    "maxTotalCostUsd": 0
+    "maxTotalWallClockMinutes": 2880,
+    "maxInfrastructureRetriesPerTrial": 1
   },
   "randomizationSeed": "fixture-seed-2026-11-17",
   "notes": "Synthetic fixture only; not a benchmark result. The actual #57 manifest must pin release #64 and the selected model, client, environment, budgets, and date."
