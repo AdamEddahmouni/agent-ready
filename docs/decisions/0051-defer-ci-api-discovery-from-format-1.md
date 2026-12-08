@@ -6,6 +6,10 @@
   ADR-0050; [RFC-0001](../vnext/RFC-0001-autonomous-software-evolution.md);
   GitHub #63 (decision), #54 (protocol freeze), #64 (v0.7.0 release)
 
+> **Status note (2026-12-08):** the discovery and twin surfaces described below
+> shipped in `v0.7.0` on 2026-12-05, so the package-versus-`main` distinction
+> recorded here no longer holds. The deferral decision itself stands as written.
+
 ## Context
 
 ### What Phase 1 promised, and what exists
