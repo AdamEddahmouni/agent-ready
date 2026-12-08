@@ -76,7 +76,8 @@ how agents should work:
 | License                   | Apache-2.0                                                                                 | Verified (LICENSE file, GitHub metadata)                                         |
 | First public release      | `v0.1.0` (2026-07-06)                                                                      | Verified (GitHub release date)                                                   |
 | Latest public release     | `v0.7.0` (2026-12-05)                                                                      | Verified (GitHub release date)                                                   |
-| Supported runtime         | Node.js `>=20.0.0`                                                                         | Verified (package.json `engines`)                                                |     | Installation command | `npm install --save-dev @adameddahmouni/agent-ready` | Verified (package exists on npm; command matches README and adoption guide) |
+| Supported runtime         | Node.js `>=20.0.0`                                                                         | Verified (package.json `engines`)                                                |
+| Installation command      | `npm install --save-dev @adameddahmouni/agent-ready`                                       | Verified (package exists on npm; command matches README and adoption guide)      |
 
 ## Current Metrics
 
