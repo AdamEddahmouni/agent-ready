@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-01
 - **Related:** ADR-0008, ADR-0009, ADR-0020, ADR-0031, ADR-0042; issue #08
-  (`.freebuff/issues/08-historical-adr-links.md`)
+  (`.freebuff/issues/archive/08-historical-adr-links.md`)
 
 ## Context
 

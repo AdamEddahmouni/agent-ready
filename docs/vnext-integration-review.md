@@ -115,7 +115,7 @@ files on `main`: duplicate edits to `README.md` and `ROADMAP.md` would guarantee
 conflicts in the very first integration step.
 
 Issue #43 is also already filed on the branch as
-`.freebuff/issues/08-historical-adr-links.md`, with an explicit scope that excludes
+`.freebuff/issues/archive/08-historical-adr-links.md`, with an explicit scope that excludes
 generated adapter output and the pull-request template. That scope is correct and was
 followed here.
 
