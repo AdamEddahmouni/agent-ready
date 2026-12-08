@@ -28,7 +28,7 @@ uses: AdamEddahmouni/agent-ready@<commit-sha>
 ```
 
 For readable version pinning, use the corresponding signed, protected release
-tag, such as `v0.6.1`. Do not pin a mutable branch name.
+tag, such as `v0.7.0`. Do not pin a mutable branch name.
 
 ## Usage
 
@@ -48,33 +48,33 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
       - name: Validate contract
-        uses: AdamEddahmouni/agent-ready@v0.6.1 # signed, protected release tag
+        uses: AdamEddahmouni/agent-ready@v0.7.0 # signed, protected release tag
         with:
           command: validate
 
       - name: Check generated files are up to date
-        uses: AdamEddahmouni/agent-ready@v0.6.1 # signed, protected release tag
+        uses: AdamEddahmouni/agent-ready@v0.7.0 # signed, protected release tag
         with:
           command: generate
           check: "true"
 
       - name: Check protected paths
-        uses: AdamEddahmouni/agent-ready@v0.6.1 # signed, protected release tag
+        uses: AdamEddahmouni/agent-ready@v0.7.0 # signed, protected release tag
         with:
           command: check
 
       - name: Check documentation links
-        uses: AdamEddahmouni/agent-ready@v0.6.1 # signed, protected release tag
+        uses: AdamEddahmouni/agent-ready@v0.7.0 # signed, protected release tag
         with:
           command: analyze
 
       - name: Print the bundled contract JSON Schema
-        uses: AdamEddahmouni/agent-ready@v0.6.1 # signed, protected release tag
+        uses: AdamEddahmouni/agent-ready@v0.7.0 # signed, protected release tag
         with:
           command: schema
 
       - name: Run verification
-        uses: AdamEddahmouni/agent-ready@v0.6.1 # signed, protected release tag
+        uses: AdamEddahmouni/agent-ready@v0.7.0 # signed, protected release tag
         with:
           command: verify
           execute: "true"
