@@ -35,7 +35,7 @@ No API keys. No LLM calls. No network access. Zero cost per run.
 ## Direction: vNext
 
 The project is in a **design phase**. Everything below this point describes what
-ships today: the v0.6.x repository-contract CLI, which keeps releasing unchanged
+ships today: the v0.7.x repository-contract CLI, which keeps releasing unchanged
 with its v1 contract, eleven v1 commands, and pre-1.0 compatibility policy frozen.
 
 The next chapter is one level deeper than instruction files. Agent-Ready aims to
@@ -225,9 +225,8 @@ See [ADR-0044](docs/decisions/0044-repository-discovery-model.md).
 
 `twin build` and `twin query` are experimental subcommands on the same track:
 `twin build` writes a validated snapshot to an explicit path, and `twin query`
-answers bounded structural questions from that file alone. They are on `main`
-and are not part of the `0.6.1` npm package; v0.7.0 is the release that will
-carry the discovery and twin surface.
+answers bounded structural questions from that file alone. They ship in the
+`0.7.0` npm package alongside `discover`.
 
 Every top-level command supports `--json` for CI and tooling; `twin query`
 does too, while `twin build` writes the snapshot to its `--output` path. See the
@@ -350,8 +349,8 @@ reporting what they ran, what passed, and what changed.
 
 ## Project Status
 
-Agent-Ready is **pre-1.0**. The current stable release is `0.6.1` (npm
-`latest`, tag `v0.6.1`, a GitHub-verified signed tag). The core contract schema and
+Agent-Ready is **pre-1.0**. The current stable release is `0.7.0` (npm
+`latest`, tag `v0.7.0`, a GitHub-verified signed tag). The core contract schema and
 CLI are stable enough for evaluation and daily use. Path A (the adoption
 funnel: `schema` →
 `doctor` → `explain` → `init`) is complete. The eleven v1 commands ship and run
@@ -359,7 +358,7 @@ today, including the v0.4 `upgrade` command, the v0.5 architecture and
 agent-guidance blocks, and the v0.6 structured handoff evidence and
 per-command timeouts. `discover` has since been added as a twelfth command on
 the parallel vNext track, alongside the experimental `twin build` and `twin
-query` subcommands; none of the three is in the `0.6.1` npm package.
+query` subcommands; all three ship in the `0.7.0` npm package.
 
 **Direction.** In September 2026 the project selected a vNext design phase — see
 [Direction: vNext](#direction-vnext). The v1 contract, the eleven v1
@@ -368,7 +367,7 @@ releasing** ([ADR-0042](docs/decisions/0042-v1-freeze-and-parallel-vnext-surface
 vNext work lands beside them as additive, independently versioned surface. No
 control-plane capability exists in code today.
 
-CI runs 1,145 automated tests across 78 test files, exercising the full pipeline
+CI runs 1,162 automated tests across 81 test files, exercising the full pipeline
 on Ubuntu, Windows, and macOS. Release tags are cut only from a green quality
 gate.
 
@@ -387,7 +386,7 @@ composite action. The example below targets the current stable tag:
 
 ```yaml
 - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-- uses: AdamEddahmouni/agent-ready@v0.6.1 # signed, protected release tag
+- uses: AdamEddahmouni/agent-ready@v0.7.0 # signed, protected release tag
   with:
     command: verify
     execute: "true"
