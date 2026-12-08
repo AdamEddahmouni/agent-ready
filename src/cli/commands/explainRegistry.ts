@@ -412,8 +412,8 @@ export const EXPLANATION_REGISTRY: ReadonlyMap<DiagnosticCode, Explanation> = ne
   [
     "DOCUMENTATION_SOURCE_READ_FAILED",
     {
-      what: "`agent-ready analyze` tried to read a declared instruction source file but the filesystem returned an error — the file was valid during contract validation but became unreadable between validation and analysis.",
-      why: "This is a rare race condition where a file is removed or its permissions change between the validation and analysis stages.",
+      what: "`agent-ready analyze` tried to inspect or read an analyzed documentation source file (declared or discovered in repository scope) but the filesystem returned an error.",
+      why: "The source may be missing, inaccessible, or change permissions between discovery/validation and analysis. The command cannot claim to have analyzed a source it could not read.",
       fix: "1. Check that the file still exists and is readable.\n2. Re-run `agent-ready analyze` — it may have been transient.",
     },
   ],
@@ -428,8 +428,8 @@ export const EXPLANATION_REGISTRY: ReadonlyMap<DiagnosticCode, Explanation> = ne
   [
     "DOCUMENTATION_LINK_BROKEN",
     {
-      what: "`agent-ready analyze` found a repository-relative Markdown link in a declared instruction source that points to a file or directory that does not exist.",
-      why: "Instruction sources are documentation. Broken links mean your docs reference something that no longer exists — a moved file, a deleted section, or a typo.",
+      what: "`agent-ready analyze` found a repository-relative Markdown link in an analyzed documentation source (declared or discovered) that points to a file or directory that does not exist.",
+      why: "Analyzed documentation sources are contract-declared or repository-discovered documentation. Broken links mean your docs reference something that no longer exists — a moved file, a deleted section, or a typo.",
       fix: "1. Open the source file at the reported line and column.\n2. Fix the link to point to the correct destination.\n3. If the target was intentionally removed, remove or update the link.",
       related: ["DOCUMENTATION_LINK_OUTSIDE_REPOSITORY"],
     },
@@ -437,8 +437,8 @@ export const EXPLANATION_REGISTRY: ReadonlyMap<DiagnosticCode, Explanation> = ne
   [
     "DOCUMENTATION_LINK_OUTSIDE_REPOSITORY",
     {
-      what: "A Markdown link in a declared instruction source traverses lexically above the repository root (e.g. `../outside-repo/doc.md`).",
-      why: "All instruction sources and their links must stay within the repository. Links that traverse above the root cannot be verified and may expose paths outside the project.",
+      what: "A Markdown link in an analyzed documentation source traverses lexically above the repository root (e.g. `../outside-repo/doc.md`).",
+      why: "All analyzed documentation sources and their links must stay within the repository. Links that traverse above the root cannot be verified and may expose paths outside the project.",
       fix: "Replace the link with a repository-relative destination that stays inside the repository. If the linked document is important, consider copying it into the repository.",
       related: ["DOCUMENTATION_LINK_BROKEN"],
     },
@@ -451,6 +451,24 @@ export const EXPLANATION_REGISTRY: ReadonlyMap<DiagnosticCode, Explanation> = ne
       fix: "1. Split the document into smaller focused Markdown files.\n2. List the smaller files under instructions.sources.\n3. Remove generated or binary-like content from instruction sources.",
       fields: ["/instructions/sources"],
       related: ["DOCUMENTATION_SOURCE_READ_FAILED"],
+    },
+  ],
+  [
+    "DOCUMENTATION_SCAN_TRUNCATED",
+    {
+      what: "`agent-ready analyze --scope repository` stopped before it covered every Markdown file. A depth, file-count, combined-size, or single-file bound fired, so the result describes only the files that were scanned.",
+      why: "Repository documentation analysis is bounded so that a pathological tree cannot turn a link check into an unbounded traversal. The warning makes the incomplete coverage explicit instead of letting a clean result read as a claim about the whole repository.",
+      fix: "1. Review the `sources` list in the JSON output to see what was covered.\n2. Narrow the documentation surface if the excluded files should not be analyzed.\n3. If the files are intentional documentation, the scan bound needs raising in a dedicated change (ADR-0053).",
+      related: ["DOCUMENTATION_SCAN_FAILED", "INSTRUCTION_SOURCE_TOO_LARGE"],
+    },
+  ],
+  [
+    "DOCUMENTATION_SCAN_FAILED",
+    {
+      what: "`agent-ready analyze --scope repository` could not inspect a directory or file while walking the documentation surface, so its coverage is incomplete.",
+      why: "A broken link is a finding about documentation; an unreadable directory is a failure to perform the check. Reporting the second as a broken link, or ignoring it, would make the command's clean result untrustworthy.",
+      fix: "1. Check filesystem permissions on the path named in the diagnostic.\n2. Retry `agent-ready analyze --scope repository`.\n3. If the path is intentionally inaccessible, remove it from the repository documentation surface or add it to the documented exclusions in a dedicated change.",
+      related: ["DOCUMENTATION_SCAN_TRUNCATED", "DOCUMENTATION_SOURCE_READ_FAILED"],
     },
   ],
 

@@ -39,3 +39,16 @@ Most are the same class of error: a path written relative to the repository root
 ## Note
 
 This is filed on `main` and is independent of the vNext work on `docs/vnext-phase-0`.
+
+## Status (2026-12-01)
+
+Verified on `main`: the thirteen links named above resolve, and
+`tests/integration/documentationLinks.test.ts` asserts zero broken relative
+links across the repository documentation surface. The link repairs shipped
+before this status note, so the remaining gap was the command itself.
+
+`agent-ready analyze --scope repository` (ADR-0053) now scans that surface with
+bounded traversal and explicit exclusions. The first acceptance criterion is
+met by the checked-in links and test; the second is met by the documented
+exclusion policy; the third by the deliberate-broken-link test; the fourth by
+ADR-0053. The unchecked boxes above are kept as the historical report.

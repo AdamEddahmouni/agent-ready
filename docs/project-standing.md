@@ -5,7 +5,7 @@ This document is the honest, current-state entry point for anyone asking
 because Agent-Ready's direction is easy to over- or under-state: the
 project is neither a documentation-only proposal nor a finished product.
 
-## What exists today (v0.6.1 stable line, plus unreleased vNext discovery)
+## What exists today (v0.7.0 stable line, including the vNext discovery surface)
 
 Agent-Ready already ships a real, installable-from-source CLI and
 TypeScript package, not just a specification document:
@@ -21,8 +21,8 @@ TypeScript package, not just a specification document:
   experimental `twin build` and `twin query` subcommands. See
   [docs/specification/cli-reference.md](specification/cli-reference.md)
   for exact behavior, flags, exit codes, and JSON output shapes.
-- An experimental vNext discovery surface on `main`, not yet in the `0.6.1`
-  npm package: Discovery Snapshot Format 1, a provenance-carrying repository
+- An experimental vNext discovery surface, shipping in the `0.7.0` npm
+  package: Discovery Snapshot Format 1, a provenance-carrying repository
   graph, and `twin build`/`twin query` over a saved snapshot. See
   [ADR-0048](decisions/0048-discovery-snapshot-stability-and-conformance.md)
   and [ADR-0049](decisions/0049-snapshot-build-and-bounded-query.md).
@@ -35,7 +35,8 @@ TypeScript package, not just a specification document:
 - Git-based protected-path enforcement (`agent-ready check`), opt-in
   verification-command execution with evidence recording
   (`agent-ready verify --execute --record`), and read-only
-  documentation-link drift analysis (`agent-ready analyze`).
+  documentation-link drift analysis (`agent-ready analyze`, with opt-in
+  `--scope repository` for the repository documentation surface).
 - A reusable GitHub composite action (`action.yml`) so another
   repository's CI can adopt all of the above without hand-copying shell
   steps.
@@ -43,7 +44,7 @@ TypeScript package, not just a specification document:
   embedding the validation pipeline in another tool — see
   [docs/specification/api-stability.md](specification/api-stability.md).
 - Unit and integration tests, a CI pipeline
-  (`.github/workflows/ci.yml`), 49 Architecture Decision Records
+  (`.github/workflows/ci.yml`), 50 Architecture Decision Records
   (`docs/decisions/`), a threat model, and a stated pre-1.0
   compatibility policy.
 - Offline Phase 1 research tooling on `main` under
@@ -65,7 +66,7 @@ install && pnpm build` and every command above is real.
   harness and reporting tooling are on `main`, but no evaluation run has
   occurred; the pilot, the 78-trial run, and publication are tracked in milestone
   [#1](https://github.com/AdamEddahmouni/agent-ready/milestone/1).
-- **No v1.0 compatibility commitment.** `0.6.1` is the stable npm package
+- **No v1.0 compatibility commitment.** `0.7.0` is the stable npm package
   and Git tag, published with a GitHub-verified signed tag, while the project
   remains pre-1.0 under the documented compatibility policy.
   The composite GitHub Action remains build-from-source and does not depend on
@@ -125,12 +126,12 @@ because the vNext documents mix surfaces that now exist on `main` with
 capabilities that remain design.
 
 - The v1 contract, the eleven v1 commands, and the adapter-output corpus are
-  **frozen and still releasing** as v0.6.x, per
+  **frozen and still releasing** as v0.7.x, per
   [ADR-0042](decisions/0042-v1-freeze-and-parallel-vnext-surface.md).
 - The vNext direction — a control plane for constitutionally governed autonomous
   software evolution — is documented in [VISION.md](../VISION.md) and
   [RFC-0001](vnext/RFC-0001-autonomous-software-evolution.md), and is
-  **partially implemented on `main`, unreleased in npm `0.6.1`**: `discover`,
+  **partially implemented and shipping in npm `0.7.0`**: `discover`,
   Discovery Snapshot Format 1, the provenance graph, and experimental
   `twin build`/`twin query`. The Phase 1 benchmark has not run. Evolution,
   transactions, proof, Constitution, capabilities, MCP, and hosted services are
