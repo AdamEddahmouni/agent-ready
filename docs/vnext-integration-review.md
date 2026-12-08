@@ -7,6 +7,15 @@
 `feat/vnext-provenance-graph`, `feat/vnext-snapshot-conformance`,
 `agent/brain-integration-and-adr-0037`
 
+> **Status note (2026-12-08):** the integration this review scoped was completed —
+> the vNext surface merged through PR #48 and shipped in `v0.7.0`. All six
+> benchmark-protocol findings in §6 are resolved in the frozen protocol v1/v2: the
+> trial count is fixed at 78 and enforced by `validate-protocol.mjs`, both gates
+> now use absolute proportions (`maxAbsoluteDrop` / `maxAbsoluteIncrease`),
+> `axios-02` uses a JSON-pointer oracle, there are four edit-and-verify tasks
+> across three repositories, and an invariant test asserts the trial arithmetic.
+> This record is kept as history.
+
 This is a reconciliation record, not a specification. It states what was measured,
 what that changes about the integration order, and what must be true before any of
 the vNext branches is merged. It introduces no product surface.
@@ -30,7 +39,7 @@ the vNext branches is merged. It introduces no product surface.
    one.
 4. The documentation-truth item (issue #43) is independent of vNext and is fixed
    on `main` in this change, with a regression test that runs the analyzer over
-   the whole hand-written documentation surface.
+   the whole repository documentation surface.
 5. The Phase 1 benchmark protocol has one arithmetic contradiction and one
    evaluator/field-name mismatch that should be corrected before any run, plus a
    task set that measures retrieval far more than it measures change quality.
@@ -115,7 +124,7 @@ files on `main`: duplicate edits to `README.md` and `ROADMAP.md` would guarantee
 conflicts in the very first integration step.
 
 Issue #43 is also already filed on the branch as
-`.freebuff/issues/08-historical-adr-links.md`, with an explicit scope that excludes
+`.freebuff/issues/archive/08-historical-adr-links.md`, with an explicit scope that excludes
 generated adapter output and the pull-request template. That scope is correct and was
 followed here.
 
