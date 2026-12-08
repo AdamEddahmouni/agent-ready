@@ -81,11 +81,15 @@ runs:
     - name: Setup pnpm
       uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
 
+    # Deliberately no `cache: pnpm` here. This action is nested in caller
+    # jobs that may invoke it more than once; setup-node's post cache-save
+    # step can then fail path validation after the second invocation and turn
+    # an otherwise successful command into a red job. Callers keep their own
+    # caching outside the action, and the install below is lockfile-frozen.
     - name: Setup Node.js
       uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
       with:
         node-version: ${{ inputs.node-version }}
-        cache: pnpm
 
     - name: Install Agent-Ready dependencies
       shell: bash
