@@ -282,7 +282,7 @@ The following are explicitly **not** implemented right now, by design —
 not oversights:
 
 `agent-ready audit`/`sync`/`score` subcommands ·
-per-command timeout/environment/working-directory declarations ·
+per-command environment/working-directory declarations ·
 capturing or persisting a command's actual stdout/stderr as evidence
 (only structured status is persisted, via `verify --execute --record`) ·
 historical/multi-run verification-evidence retention · task packets ·
@@ -295,7 +295,9 @@ accounts · authentication · billing · telemetry · analytics · IDE
 extensions · a documentation website · GitHub App integration · a
 GitHub Action product · cloud APIs · enterprise features · AI-generated
 configuration · LLM calls · automatic repository modification · automated
-package publication or release.## Branding and visual design
+package publication or release.
+
+## Branding and visual design
 
 Repository branding assets (logo, hero banner, diagrams, and feature
 cards under `assets/`) have been added for the GitHub README and social
@@ -322,7 +324,7 @@ vNext design phase in September 2026 (see [VISION.md](VISION.md)). Its
 completed-phase history above remains the authoritative record of what
 shipped; its forward-looking sections do not.
 
-The three Phase 11 candidates enumerated in
+The three directions enumerated in
 [ADR-0019](docs/decisions/0019-phase-10-direction.md) remain valid
 future directions behind their own ADRs: broader architecture-dependency
 analysis, task/context packets, and framework-specific examples. No

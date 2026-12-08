@@ -44,7 +44,7 @@ levels in §18 (a proposed taxonomy, not a standard), and the autonomy profiles 
 ## Open Infrastructure for Constitutionally Governed, Continuously Self-Evolving Software
 
 **Status:** Master direction / vNext design thesis
-**Starting point:** Agent-Ready v0.6.1
+**Starting point:** Agent-Ready v0.6.1 (the shipped line has since advanced to v0.7.0; the thesis below is unchanged)
 **Long-term category:** Autonomous software infrastructure / software evolution systems / agentic software engineering
 **Core philosophy:** Human-governed. Machine-operated. Independently verified. Continuously evolving.
 
@@ -54,7 +54,7 @@ levels in §18 (a proposed taxonomy, not a standard), and the autonomy profiles 
 
 Agent-Ready began as a vendor-neutral repository contract for coding agents.
 
-The original system allowed a repository to define commands, environment requirements, protected paths, architecture constraints, agent instructions, verification requirements, and completion evidence in a schema-validated `agent-ready.yaml`. A deterministic TypeScript CLI then validated that contract, generated agent-specific instructions, checked repository state, executed verification, and recorded evidence. The current implementation is v0.6.1 and already includes eleven CLI commands, structured diagnostics, filesystem/Git/process abstractions, cross-platform testing, verification evidence, and substantial security engineering.
+The original system allowed a repository to define commands, environment requirements, protected paths, architecture constraints, agent instructions, verification requirements, and completion evidence in a schema-validated `agent-ready.yaml`. A deterministic TypeScript CLI then validated that contract, generated agent-specific instructions, checked repository state, executed verification, and recorded evidence. The implementation at the time of this thesis was v0.6.1, and it already included eleven CLI commands, structured diagnostics, filesystem/Git/process abstractions, cross-platform testing, verification evidence, and substantial security engineering.
 
 That original abstraction is now too small.
 
