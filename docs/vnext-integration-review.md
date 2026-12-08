@@ -7,6 +7,15 @@
 `feat/vnext-provenance-graph`, `feat/vnext-snapshot-conformance`,
 `agent/brain-integration-and-adr-0037`
 
+> **Status note (2026-12-08):** the integration this review scoped was completed —
+> the vNext surface merged through PR #48 and shipped in `v0.7.0`. All six
+> benchmark-protocol findings in §6 are resolved in the frozen protocol v1/v2: the
+> trial count is fixed at 78 and enforced by `validate-protocol.mjs`, both gates
+> now use absolute proportions (`maxAbsoluteDrop` / `maxAbsoluteIncrease`),
+> `axios-02` uses a JSON-pointer oracle, there are four edit-and-verify tasks
+> across three repositories, and an invariant test asserts the trial arithmetic.
+> This record is kept as history.
+
 This is a reconciliation record, not a specification. It states what was measured,
 what that changes about the integration order, and what must be true before any of
 the vNext branches is merged. It introduces no product surface.

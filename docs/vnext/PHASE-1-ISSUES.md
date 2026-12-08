@@ -199,7 +199,7 @@ explicitly, and the graph is not persisted and has no command of its own.
 
 ### Issue #5 — Stable JSON snapshot and schema
 
-**Status**: shipped on `main` (unreleased as of v0.6.1), GitHub
+**Status**: shipped in v0.7.0, GitHub
 [#40](https://github.com/AdamEddahmouni/agent-ready/issues/40). Recorded in
 [ADR-0048](../decisions/0048-discovery-snapshot-stability-and-conformance.md);
 consumer stability in
@@ -227,8 +227,8 @@ conformance corpus.
 ### Issue #6 — Experimental query interface and evaluation harness
 
 **Status**: the `twin build`/`twin query` surface and the evaluation harness
-with its aggregate/adjudication/report/reproduce tooling are shipped on `main`
-(unreleased as of v0.6.1). No evaluation run has occurred. Tracked by milestone
+with its aggregate/adjudication/report/reproduce tooling ship in v0.7.0. No
+evaluation run has occurred. Tracked by milestone
 [#1](https://github.com/AdamEddahmouni/agent-ready/milestone/1); the pilot, the
 78-trial run, and publication are #57, #61, and #62.
 
