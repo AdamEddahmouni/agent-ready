@@ -71,7 +71,7 @@ how agents should work:
 | GitHub repository         | [AdamEddahmouni/agent-ready](https://github.com/AdamEddahmouni/agent-ready)                | Verified (public, queried 2026-08-04)                                            |
 | npm package               | [`@adameddahmouni/agent-ready`](https://www.npmjs.com/package/@adameddahmouni/agent-ready) | Verified (npm registry `latest` = `0.7.0`, queried 2026-12-05)                   |
 | Current published version | `0.7.0`                                                                                    | Verified (npm `latest` dist-tag and GitHub release `v0.7.0`, checked 2026-12-05) |
-| Repository source version | `0.7.0`                                                                                    | Verified (package.json on `main`, checked 2026-12-05)                            |
+| Repository source version | `0.8.0`                                                                                    | Verified (package.json on `main`, checked 2026-12-08)                            |
 | Signed release tag        | `v0.7.0`, GitHub-verified SSH signature                                                    | Verified (GitHub tag object `verification.verified = true`, 2026-12-05)          |
 | License                   | Apache-2.0                                                                                 | Verified (LICENSE file, GitHub metadata)                                         |
 | First public release      | `v0.1.0` (2026-07-06)                                                                      | Verified (GitHub release date)                                                   |
