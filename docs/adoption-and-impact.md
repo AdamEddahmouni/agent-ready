@@ -23,7 +23,7 @@ Every fact here carries one of these classifications:
 Agent-Ready is an **early-stage open-source developer tool under active
 development** by a single maintainer. The contract schema and CLI are
 stable enough for evaluation and daily use (pre-1.0; current stable
-release `0.6.1`, published with a GitHub-verified signed tag), but the
+release `0.7.0`, published with a GitHub-verified signed tag), but the
 project has **no confirmed external
 adopters** yet and makes no claim otherwise.
 
@@ -69,36 +69,37 @@ how agents should work:
 | Fact                      | Value                                                                                      | Classification                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
 | GitHub repository         | [AdamEddahmouni/agent-ready](https://github.com/AdamEddahmouni/agent-ready)                | Verified (public, queried 2026-08-04)                                            |
-| npm package               | [`@adameddahmouni/agent-ready`](https://www.npmjs.com/package/@adameddahmouni/agent-ready) | Verified (npm registry `latest` = `0.6.1`, queried 2026-08-05)                   |
-| Current published version | `0.6.1`                                                                                    | Verified (npm `latest` dist-tag and GitHub release `v0.6.1`, checked 2026-08-05) |
-| Repository source version | `0.6.1`                                                                                    | Verified (package.json on `main`, checked 2026-08-05)                            |
-| Signed release tag        | `v0.6.1`, GitHub-verified SSH signature                                                    | Verified (GitHub tag object `verification.verified = true`, 2026-08-05)          |
+| npm package               | [`@adameddahmouni/agent-ready`](https://www.npmjs.com/package/@adameddahmouni/agent-ready) | Verified (npm registry `latest` = `0.7.0`, queried 2026-12-05)                   |
+| Current published version | `0.7.0`                                                                                    | Verified (npm `latest` dist-tag and GitHub release `v0.7.0`, checked 2026-12-05) |
+| Repository source version | `0.7.0`                                                                                    | Verified (package.json on `main`, checked 2026-12-05)                            |
+| Signed release tag        | `v0.7.0`, GitHub-verified SSH signature                                                    | Verified (GitHub tag object `verification.verified = true`, 2026-12-05)          |
 | License                   | Apache-2.0                                                                                 | Verified (LICENSE file, GitHub metadata)                                         |
 | First public release      | `v0.1.0` (2026-07-06)                                                                      | Verified (GitHub release date)                                                   |
-| Latest public release     | `v0.6.1` (2026-08-05)                                                                      | Verified (GitHub release date)                                                   |
-| Supported runtime         | Node.js `>=20.0.0`                                                                         | Verified (package.json `engines`)                                                |     | Installation command | `npm install --save-dev @adameddahmouni/agent-ready` | Verified (package exists on npm; command matches README and adoption guide) |
+| Latest public release     | `v0.7.0` (2026-12-05)                                                                      | Verified (GitHub release date)                                                   |
+| Supported runtime         | Node.js `>=20.0.0`                                                                         | Verified (package.json `engines`)                                                |
+| Installation command      | `npm install --save-dev @adameddahmouni/agent-ready`                                       | Verified (package exists on npm; command matches README and adoption guide)      |
 
 ## Current Metrics
 
-**Verification date: 2026-08-05.**
+**Verification date: 2026-12-05.**
 
 All values below were read directly from the GitHub REST API, the npm
 registry API, or reproducible local commands on that date. They change
 over time; re-verify before quoting them anywhere.
 
-| Metric                                     | Value                                     | Classification | Notes                                                                |
-| ------------------------------------------ | ----------------------------------------- | -------------- | -------------------------------------------------------------------- |
-| GitHub stars                               | 1                                         | Verified       | —                                                                    |
-| GitHub forks                               | 0                                         | Verified       | —                                                                    |
-| Listed contributors                        | 2 (`AdamEddahmouni`, `dependabot[bot]`)   | Verified       | `dependabot[bot]` is automation, not a person                        |
-| GitHub releases                            | 11                                        | Verified       | `v0.1.0` through `v0.6.1`, including prereleases                     |
-| npm weekly downloads                       | 12 (rolling 7 days, queried 2026-08-05)   | Verified       | See download-count warning below                                     |
-| npm monthly downloads                      | 955 (rolling 30 days, queried 2026-08-05) | Verified       | See download-count warning below                                     |
-| GitHub dependent repositories              | Unknown                                   | Unknown        | GitHub code-search API requires authentication for this query        |
-| npm dependent packages                     | Unknown                                   | Unknown        | No reliable public API for reverse dependencies was verified         |
-| Externally owned public integrations       | None                                      | Not claimed    | No third-party repository using Agent-Ready has been identified      |
-| Externally submitted merged pull requests  | None                                      | Not claimed    | All merged PRs are maintainer-authored or automated dependency bumps |
-| Externally submitted issues or discussions | None                                      | Not claimed    | All open GitHub items are PRs, not issues                            |
+| Metric                                     | Value                                    | Classification | Notes                                                                |
+| ------------------------------------------ | ---------------------------------------- | -------------- | -------------------------------------------------------------------- |
+| GitHub stars                               | 1                                        | Verified       | —                                                                    |
+| GitHub forks                               | 0                                        | Verified       | —                                                                    |
+| Listed contributors                        | 2 (`AdamEddahmouni`, `dependabot[bot]`)  | Verified       | `dependabot[bot]` is automation, not a person                        |
+| GitHub releases                            | 12                                       | Verified       | `v0.1.0` through `v0.7.0`, including prereleases                     |
+| npm weekly downloads                       | 35 (rolling 7 days, queried 2026-12-05)  | Verified       | See download-count warning below                                     |
+| npm monthly downloads                      | 77 (rolling 30 days, queried 2026-12-05) | Verified       | See download-count warning below                                     |
+| GitHub dependent repositories              | Unknown                                  | Unknown        | GitHub code-search API requires authentication for this query        |
+| npm dependent packages                     | Unknown                                  | Unknown        | No reliable public API for reverse dependencies was verified         |
+| Externally owned public integrations       | None                                     | Not claimed    | No third-party repository using Agent-Ready has been identified      |
+| Externally submitted merged pull requests  | None                                     | Not claimed    | All merged PRs are maintainer-authored or automated dependency bumps |
+| Externally submitted issues or discussions | None                                     | Not claimed    | All open GitHub items are PRs, not issues                            |
 
 > **Warning about download counts.** Registry download counts include
 > CI pipelines, automated installation scripts, caching and mirroring
@@ -157,7 +158,7 @@ Adam Eddahmouni is currently the sole maintainer and is responsible for:
   `discover`) and the public API.
 - **Adapter development** — the five agent-instruction renderers.
 - **Documentation** — specification docs, ADRs, roadmap, threat model.
-- **Testing** — 1,037 automated tests across 64 files (measured 2026-11-20).
+- **Testing** — 1,162 automated tests across 81 files (measured 2026-12-05).
 - **Release management** — npm publication, GitHub Releases, changelog.
 - **Issue triage** — currently minimal by volume; no external issue
   traffic yet.
@@ -195,16 +196,17 @@ Agent-Ready does **not** claim that the ecosystem already depends on it.
 
 ## Evidence Log
 
-| Date       | Evidence                                            | Classification                     | Source                                                   | Notes / limitations                                                                                                                                         |
-| ---------- | --------------------------------------------------- | ---------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-08-04 | npm `latest` dist-tag = `0.6.0`                     | Verified                           | `npm view @adameddahmouni/agent-ready dist-tags --json`  | Matches `package.json` and git tag `v0.6.0`                                                                                                                 |
-| 2026-08-04 | GitHub repo public; 1 star; 0 forks                 | Verified                           | GitHub REST API (`/repos/AdamEddahmouni/agent-ready`)    | Snapshot; changes over time                                                                                                                                 |
-| 2026-08-04 | 2 listed contributors                               | Verified                           | GitHub REST API (`/contributors`)                        | One is `dependabot[bot]` automation                                                                                                                         |
-| 2026-08-04 | 10 releases, latest `v0.6.0` (2026-07-12)           | Verified                           | GitHub REST API (`/releases`)                            | Includes prereleases                                                                                                                                        |
-| 2026-08-04 | npm downloads: 12 weekly / 955 monthly              | Verified                           | npm downloads API                                        | Not users; see warning above                                                                                                                                |
-| 2026-08-04 | No externally submitted issues/PRs                  | Verified                           | GitHub REST API (`/issues?state=open`)                   | All 8 items are PRs                                                                                                                                         |
-| 2026-08-04 | Self-hosting works (validate/analyze/verify)        | Verified                           | Local commands on `main` @ `286286a`                     | `doctor` reports `PACKAGE_MANAGER_UNAVAILABLE` for pnpm in this local shell only; CI runs `doctor` via the dogfood-action matrix, which was not re-run here |
-| 2026-08-05 | Published signed `v0.6.1` release to npm and GitHub | Distribution and release integrity | GitHub Release, npm registry and workflow evidence       | Signed tag GitHub-verified; npm provenance present (2 attestations); clean consumer installation verified                                                   |
-| 2026-08-05 | npm `latest` dist-tag = `0.6.1`                     | Verified                           | `npm view @adameddahmouni/agent-ready dist-tags --json`  | Published via `npm publish --provenance` from the tag-triggered workflow                                                                                    |
-| 2026-08-05 | 11 releases, latest `v0.6.1` (2026-08-05)           | Verified                           | GitHub REST API (`/releases`)                            | Includes prereleases                                                                                                                                        |
-| 2026-08-04 | 557 tests passing / 2 skipped across 41 files       | Verified                           | `pnpm test` on `sprint/claude-oss-readiness` @ `f220702` | Re-measured after rebasing onto `origin/main` (v0.6.1)                                                                                                      |
+| Date       | Evidence                                             | Classification                     | Source                                                   | Notes / limitations                                                                                                                                         |
+| ---------- | ---------------------------------------------------- | ---------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-08-04 | npm `latest` dist-tag = `0.6.0`                      | Verified                           | `npm view @adameddahmouni/agent-ready dist-tags --json`  | Matches `package.json` and git tag `v0.6.0`                                                                                                                 |
+| 2026-08-04 | GitHub repo public; 1 star; 0 forks                  | Verified                           | GitHub REST API (`/repos/AdamEddahmouni/agent-ready`)    | Snapshot; changes over time                                                                                                                                 |
+| 2026-08-04 | 2 listed contributors                                | Verified                           | GitHub REST API (`/contributors`)                        | One is `dependabot[bot]` automation                                                                                                                         |
+| 2026-08-04 | 10 releases, latest `v0.6.0` (2026-07-12)            | Verified                           | GitHub REST API (`/releases`)                            | Includes prereleases                                                                                                                                        |
+| 2026-08-04 | npm downloads: 12 weekly / 955 monthly               | Verified                           | npm downloads API                                        | Not users; see warning above                                                                                                                                |
+| 2026-08-04 | No externally submitted issues/PRs                   | Verified                           | GitHub REST API (`/issues?state=open`)                   | All 8 items are PRs                                                                                                                                         |
+| 2026-08-04 | Self-hosting works (validate/analyze/verify)         | Verified                           | Local commands on `main` @ `286286a`                     | `doctor` reports `PACKAGE_MANAGER_UNAVAILABLE` for pnpm in this local shell only; CI runs `doctor` via the dogfood-action matrix, which was not re-run here |
+| 2026-08-05 | Published signed `v0.6.1` release to npm and GitHub  | Distribution and release integrity | GitHub Release, npm registry and workflow evidence       | Signed tag GitHub-verified; npm provenance present (2 attestations); clean consumer installation verified                                                   |
+| 2026-08-05 | npm `latest` dist-tag = `0.6.1`                      | Verified                           | `npm view @adameddahmouni/agent-ready dist-tags --json`  | Published via `npm publish --provenance` from the tag-triggered workflow                                                                                    |
+| 2026-08-05 | 11 releases, latest `v0.6.1` (2026-08-05)            | Verified                           | GitHub REST API (`/releases`)                            | Includes prereleases                                                                                                                                        |
+| 2026-08-04 | 557 tests passing / 2 skipped across 41 files        | Verified                           | `pnpm test` on `sprint/claude-oss-readiness` @ `f220702` | Re-measured after rebasing onto `origin/main` (v0.6.1)                                                                                                      |
+| 2026-12-05 | Published signed `v0.7.0` release; metrics refreshed | Distribution and release integrity | GitHub Release, npm registry and REST API                | Signed tag SSH-verified; npm `latest` and release `v0.7.0`; 12 releases; 1,162 tests/81 files; 35 weekly, 77 monthly downloads                              |
