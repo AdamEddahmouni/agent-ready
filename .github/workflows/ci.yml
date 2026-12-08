@@ -76,7 +76,7 @@ jobs:
       # These suites skip when `dist/` is absent, so running them here (after
       # Build) is what actually exercises the built CLI in CI.
       - name: Built CLI integration tests
-        run: pnpm vitest run tests/integration/discoverCliBinary.test.ts tests/integration/twinCliBinary.test.ts
+        run: pnpm vitest run tests/integration/analyzeScopeParserCli.test.ts tests/integration/discoverCliBinary.test.ts tests/integration/twinCliBinary.test.ts
 
       - name: CLI smoke test - help and version
         shell: bash

@@ -48,6 +48,13 @@ export const DIAGNOSTIC_CODES = [
   "DOCUMENTATION_LINK_BROKEN",
   "DOCUMENTATION_LINK_OUTSIDE_REPOSITORY",
   "INSTRUCTION_SOURCE_TOO_LARGE",
+  // Repository-scope documentation analysis (ADR-0053).
+  //
+  // Truncation is a warning: the result is useful but does not cover every
+  // Markdown file. A directory or file that could not be inspected is an
+  // error, because the scan would otherwise imply coverage it never achieved.
+  "DOCUMENTATION_SCAN_TRUNCATED",
+  "DOCUMENTATION_SCAN_FAILED",
   "RUNTIME_VERSION_MISMATCH",
   "RUN_DECLARED_BUT_DOCTOR_UNSUPPORTED",
   "PACKAGE_MANAGER_UNAVAILABLE",
@@ -114,6 +121,7 @@ export const WARNING_DIAGNOSTIC_CODES = [
   "RUN_DECLARED_BUT_DOCTOR_UNSUPPORTED",
   "UPGRADE_NO_CHANGES_NEEDED",
   "UPGRADE_MANUAL_REVIEW_REQUIRED",
+  "DOCUMENTATION_SCAN_TRUNCATED",
   "DISCOVERY_PARTIAL",
   "DISCOVERY_FACT_CONFLICT",
   "DISCOVERY_FACT_INCOMPLETE",

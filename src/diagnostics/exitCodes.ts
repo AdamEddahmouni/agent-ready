@@ -50,6 +50,9 @@ export function resolveExitCode(diagnostics: readonly Diagnostic[]): ExitCode {
         d.code === "VERIFICATION_COMMAND_SPAWN_FAILED" ||
         d.code === "DOCUMENTATION_SOURCE_READ_FAILED" ||
         d.code === "DOCUMENTATION_LINK_CHECK_FAILED" ||
+        // A repository scan that cannot inspect a directory or file is a
+        // location that was asked for and could not be used, like discovery.
+        d.code === "DOCUMENTATION_SCAN_FAILED" ||
         // The one fatal discovery condition: the directory the user pointed
         // `discover` at is missing, is not a directory, or cannot be read.
         // Same category as GIT_REPOSITORY_NOT_FOUND above — a location that

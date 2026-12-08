@@ -240,6 +240,9 @@ describe("resolveExitCode", () => {
       ]),
     ).toBe(ExitCode.CONTRACT_NOT_FOUND);
     expect(
+      resolveExitCode([{ code: "DOCUMENTATION_SCAN_FAILED", severity: "error", summary: "x" }]),
+    ).toBe(ExitCode.CONTRACT_NOT_FOUND);
+    expect(
       resolveExitCode([{ code: "DOCUMENTATION_LINK_BROKEN", severity: "error", summary: "x" }]),
     ).toBe(ExitCode.VALIDATION_FAILED);
   });

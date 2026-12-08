@@ -236,43 +236,70 @@ before Git was ever consulted (e.g. an invalid contract).
 
 ## `agent-ready analyze`
 
-Runs the same contract pipeline as `validate`, then reads each file declared in
-`instructions.sources` and checks its repository-relative Markdown link
-destinations. It is read-only: it never invokes Git, executes contract commands,
-follows remote links, or rewrites documentation. See
-[ADR-0020](../decisions/0020-instruction-source-link-analysis.md). Each
-declared source is inspected before reading and must not exceed 5,000,000
-bytes; larger files fail with `INSTRUCTION_SOURCE_TOO_LARGE`. It also checks
+Runs the same contract pipeline as `validate`, then checks its
+repository-relative Markdown link destinations. By default (`--scope declared`)
+it reads each file declared in `instructions.sources`. With
+`--scope repository` it also scans the repository Markdown documentation
+surface with a bounded walk, and checks the union of both sets. It is read-only:
+it never invokes Git, executes contract commands, follows remote links, or
+rewrites documentation. See
+[ADR-0020](../decisions/0020-instruction-source-link-analysis.md) and
+[ADR-0053](../decisions/0053-repository-scope-documentation-analysis.md).
+
+Repository scope skips `compatibility/`, `examples/`, `dist/`, `coverage/`,
+`node_modules/`, and dot-directories except `.github`, and never follows
+symbolic links. Its bounds are 16 directory levels, 2,000 Markdown files,
+5,000,000 bytes per file, and 32,000,000 bytes combined; a scan that hits a
+bound reports `DOCUMENTATION_SCAN_TRUNCATED` and returns `truncated: true`.
+An unreadable directory or file reports `DOCUMENTATION_SCAN_FAILED` and fails
+the command. A contract is still required in both scopes.
+
+Declared instruction sources are inspected before reading and must not exceed
+5,000,000 bytes; a larger declared source fails with
+`INSTRUCTION_SOURCE_TOO_LARGE`. In repository scope, a discovered Markdown file
+above the same limit is skipped and reported with
+`DOCUMENTATION_SCAN_TRUNCATED` and `truncated: true` instead of failing the
+command. A declared source that is also discovered and exceeds the limit is
+reported by both the declared-source error and the scan warning. It also checks
 that every `architecture.key_decisions[].file` and `agents.context_files[]`
 reference exists as a regular file. Those references are not parsed for links;
 they are bounded context references only. JSON output adds `declaredFiles`,
-each with `kind`, `path`, and `exists`.
+each with `kind`, `path`, and `exists`, plus the top-level `scope` and
+`truncated` fields. On a contract-load failure the JSON envelope also includes
+`scope` and `truncated`; `truncated` is `false` because no scan ran.
 
 ```bash
 agent-ready analyze
 agent-ready analyze --json
+agent-ready analyze --scope repository
 agent-ready analyze --config path/to/agent-ready.yaml
 ```
 
-| Option            | Description                                                                                            |
-| ----------------- | ------------------------------------------------------------------------------------------------------ |
-| `--json`          | Print structured source counts, findings, and diagnostics.                                             |
-| `--config <path>` | Use this exact contract file instead of discovery; see [discovery.md](discovery.md#explicit---config). |
+| Option            | Description                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `--json`          | Print structured source counts, findings, and diagnostics.                                                                |
+| `--config <path>` | Use this exact contract file instead of discovery; see [discovery.md](discovery.md#explicit---config).                    |
+| `--scope <scope>` | `declared` (default) checks `instructions.sources`; `repository` also scans the bounded repository documentation surface. |
 
 The bounded scanner recognizes inline links, image destinations, and reference
 definitions. Fenced code, inline code, URI-scheme links, protocol-relative
 links, root-relative URLs, and fragment/query-only destinations are ignored.
 For local links, fragments and queries are removed before resolving the target
-relative to the instruction source. Files and directories are both valid
+relative to the analyzed source. Files and directories are both valid
 targets. Traversal above the repository root is rejected.
 
 **Human output** (success):
 
 ```text
 No documentation drift found.
+  scope: declared
   instruction sources checked: 2
   local links checked: 14
+  declared architecture/context files checked: 5
 ```
+
+When the scan is truncated, the headline reads `No documentation drift found in
+the scanned files.` and a `DOCUMENTATION_SCAN_TRUNCATED` warning follows.
 
 **JSON output** (broken link):
 
@@ -281,6 +308,8 @@ No documentation drift found.
   "ok": false,
   "contractPath": "/repo/agent-ready.yaml",
   "repoRoot": "/repo",
+  "scope": "declared",
+  "truncated": false,
   "sources": [{ "path": "README.md", "linksChecked": 1 }],
   "linksChecked": 1,
   "findings": [
@@ -293,12 +322,14 @@ No documentation drift found.
       "column": 12
     }
   ],
+  "declaredFiles": [],
   "diagnostics": [{ "code": "DOCUMENTATION_LINK_BROKEN", "severity": "error", "...": "..." }]
 }
 ```
 
-When no instruction sources are declared, analysis succeeds with zero source
-and link counts.
+When no instruction sources are declared under the default scope, analysis
+succeeds with zero source and link counts. Repository scope still scans the
+walked surface.
 
 ## `agent-ready schema`
 
