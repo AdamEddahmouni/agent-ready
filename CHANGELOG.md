@@ -3,7 +3,7 @@
 All notable changes to Agent-Ready are documented here. The project follows
 [Semantic Versioning](https://semver.org/) while remaining pre-1.0.
 
-## Unreleased
+## 0.8.0 - 2026-12-08
 
 ### Added
 
