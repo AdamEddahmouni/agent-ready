@@ -216,6 +216,29 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
         std.sys.Stdio.eprintln("simulate: unknown scenario")
         return 2u8
     }
+    if command == "model-check" {
+        let max_states = parse_budget(flag_value(args, "--max-states"))
+        let max_depth = parse_budget(flag_value(args, "--max-depth"))
+        let report = agent_ready_blood.robustness.model_report(max_states, max_depth, has_flag(args, "--mutant"))
+        std.sys.Stdio.write_out("$report\n")?
+        if report.contains("\"verdict\":\"VIOLATED\"") {
+            return 1u8
+        }
+        return 0u8
+    }
+    if command == "test" {
+        if args.len() < 2 || args[1] != "--campaign" {
+            std.sys.Stdio.eprintln("usage: agent-ready-blood test --campaign [--seeds <n>]")
+            return 2u8
+        }
+        let seeds = parse_budget(flag_value(args, "--seeds"))
+        let report = agent_ready_blood.robustness.campaign(seeds)
+        std.sys.Stdio.write_out("$report\n")?
+        if report.contains("\"false_passes\":0") {
+            return 0u8
+        }
+        return 1u8
+    }
     if command == "verify" {
         if args.len() < 2 {
             std.sys.Stdio.eprintln("usage: agent-ready-blood verify <bundle-dir> [--receipt-out <file>] [--candidate <digest>] [--policy <digest>] [--budget <n>]")

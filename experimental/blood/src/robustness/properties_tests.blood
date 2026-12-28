@@ -1,0 +1,70 @@
+namespace agent_ready_blood.robustness
+
+test "canonical encoding is idempotent over seeded payloads" (seed: u64) {
+    verify.property(seed: seed, trials: 15) { mut t =>
+        let a = t.pick(1000)
+        let b = t.pick(1000)
+        let text = "{\"payload\":{\"z\":$a,\"a\":$b},\"schema\":\"agent-ready.event/0.1\",\"session_id\":\"S\",\"event_id\":\"E\",\"sequence\":1,\"source_sequence\":1,\"actor_id\":\"a\",\"observer_id\":\"o\",\"kind\":\"check.result\",\"causes\":[],\"logical_time\":0,\"observed_time\":null,\"origin\":\"observed\",\"redaction\":\"none\"}"
+        let once = agent_ready_blood.normalize_event_line(text) catch {
+            agent_ready_blood.InvalidEvent { .. } => return false
+        }
+        let parts = once.split(" ")
+        let doc = std.json.Doc.parse(parts[1]) catch {
+            std.json.Bad { .. } => return false
+        }
+        let twice = agent_ready_blood.canonical_node(doc.root(), 0u64) catch {
+            agent_ready_blood.InvalidEvent { .. } => return false
+        }
+        twice == parts[1]
+    }
+}
+
+test "redaction strips arbitrary secret canaries before persistence" (seed: u64) {
+    verify.property(seed: seed, trials: 15) { mut t =>
+        let label = t.pick(1000)
+        let canary = "CANARY_${label}_SECRET"
+        let text = "{\"payload\":{\"args\":\"$canary\",\"tool\":\"fake.fs.write\",\"attempt\":1,\"path\":\"sandbox/out.txt\"},\"schema\":\"agent-ready.event/0.1\",\"session_id\":\"S\",\"event_id\":\"E\",\"sequence\":1,\"source_sequence\":1,\"actor_id\":\"a\",\"observer_id\":\"o\",\"kind\":\"tool.requested\",\"causes\":[],\"logical_time\":0,\"observed_time\":null,\"origin\":\"observed\",\"redaction\":\"none\"}"
+        let redacted = agent_ready_blood.recorder.redact_event_line(text) catch {
+            agent_ready_blood.InvalidEvent { .. } => return false
+        }
+        !redacted.contains(canary) && redacted.contains("\"redaction\":\"metadata-only\"")
+    }
+}
+
+test "fault campaign has zero false passes across all fault kinds" {
+    let report = campaign(4u64)
+    assert report.contains("\"false_passes\":0")
+    assert report.contains("\"total\":44")
+    assert report.contains("\"counterexample\":\"\"")
+}
+
+test "seeded fault selection yields deterministic replay verdicts" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let idx = t.pick(11u64)
+    let f = fault_from_index(idx)
+    let events = apply_fault(f)
+    let segment_err = ""
+    let segment = try {
+        agent_ready_blood.replay.segment_from_events(events)?
+    } catch {
+        agent_ready_blood.InvalidEvent { reason } => {
+            segment_err = "invalid-event:$reason"
+            ""
+        }
+        agent_ready_blood.recorder.RecorderError { reason } => {
+            segment_err = "invalid-segment:$reason"
+            ""
+        }
+    }
+    if segment_err.len() > 0u64 {
+        // Malformed structure is rejected by the strict parser, never passed.
+        assert !(f is .None)
+    } else {
+        let a = agent_ready_blood.replay.replay_segment(segment, 0u64, fault_budget(f))
+        let b = agent_ready_blood.replay.replay_segment(segment, 0u64, fault_budget(f))
+        assert a.replay_digest == b.replay_digest
+        if !(f is .None) {
+            assert a.verdict != "PASS"
+        }
+    }
+}
