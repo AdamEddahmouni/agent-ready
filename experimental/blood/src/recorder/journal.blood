@@ -185,6 +185,9 @@ pub fn inspect_bundle(root: str) -> str needs { std.sys.Fs } {
     if expected_count is .Some(c) {
         expected_len = c.as_u64() ?? 0u64
     }
+    if lines.len() == 0u64 {
+        return r#"{"verdict":"incomplete","reason":"empty-segment"}"#
+    }
     if lines.len() != expected_len {
         return r#"{"verdict":"incomplete","reason":"event-count-mismatch"}"#
     }

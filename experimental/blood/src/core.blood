@@ -204,6 +204,28 @@ priv fn valid_digest_or_null(node: std.json.DocNode) -> bool {
     true
 }
 
+priv fn require_field(p: std.json.DocNode, key: str) fails { InvalidEvent } {
+    if p.get(key) is .None {
+        fail InvalidEvent { reason: "missing-payload-field" }
+    }
+}
+
+priv fn require_str_field(p: std.json.DocNode, key: str) fails { InvalidEvent } {
+    let node = p.get(key)
+    if node is .Some(v) && v.is_str() {
+        return
+    }
+    fail InvalidEvent { reason: "missing-or-invalid-payload-field" }
+}
+
+priv fn require_uint_field(p: std.json.DocNode, key: str) fails { InvalidEvent } {
+    let node = p.get(key)
+    if node is .Some(v) && (v.as_u64() ?? 0u64) >= 1u64 {
+        return
+    }
+    fail InvalidEvent { reason: "missing-or-invalid-payload-field" }
+}
+
 /// Strict validation of `agent-ready.event/0.1`: envelope fields, enums, bounds,
 /// causal IDs, digest syntax, and required per-kind payload fields.
 pub fn validate_envelope(root: std.json.DocNode) -> str fails { InvalidEvent } {
@@ -360,30 +382,55 @@ pub fn validate_envelope(root: std.json.DocNode) -> str fails { InvalidEvent } {
             fail InvalidEvent { reason: "invalid-digest" }
         }
     }
-    // Required payload fields per kind (spec event-0.1.md).
-    let key = if kind == "session.created" {
-        "adapter_id"
-    } else if kind == "session.failed" || kind == "session.cancelled" || kind == "session.completed" || kind == "capture.gap" {
-        "reason"
+    // Full required payload fields per kind (spec event-0.1.md).
+    if kind == "session.created" {
+        let _ = require_str_field(p, "adapter_id")?
+        let _ = require_str_field(p, "adapter_version")?
+        require_field(p, "capabilities")?
+        require_field(p, "contract_digest")?
+        require_field(p, "policy_digest")?
+    } else if kind == "session.failed" || kind == "session.cancelled" || kind == "session.completed" {
+        let _ = require_str_field(p, "reason")?
+    } else if kind == "capture.gap" {
+        let _ = require_str_field(p, "reason")?
+        require_uint_field(p, "first_missing_sequence")?
+        require_uint_field(p, "last_missing_sequence")?
     } else if kind == "policy.loaded" {
-        "ruleset_version"
+        require_field(p, "policy_digest")?
+        let _ = require_str_field(p, "ruleset_version")?
     } else if kind == "approval.requested" || kind == "approval.granted" || kind == "approval.denied" || kind == "approval.revoked" {
-        "grant_id"
-    } else if kind == "tool.requested" || kind == "tool.completed" || kind == "tool.failed" || kind == "tool.timeout" {
-        "tool"
+        let _ = require_str_field(p, "grant_id")?
+        let _ = require_str_field(p, "scope")?
+        let _ = require_str_field(p, "actor_id")?
+        let _ = require_str_field(p, "resource")?
+        require_field(p, "expiry_logical_time")?
+        if kind == "approval.denied" || kind == "approval.revoked" {
+            let _ = require_str_field(p, "reason")?
+        }
+    } else if kind == "tool.requested" {
+        let _ = require_str_field(p, "tool")?
+        require_uint_field(p, "attempt")?
+        require_field(p, "request_ref")?
+    } else if kind == "tool.completed" {
+        let _ = require_str_field(p, "tool")?
+        require_uint_field(p, "attempt")?
+        require_field(p, "result_ref")?
+        let _ = require_str_field(p, "outcome")?
+    } else if kind == "tool.failed" || kind == "tool.timeout" {
+        let _ = require_str_field(p, "tool")?
+        require_uint_field(p, "attempt")?
+        let _ = require_str_field(p, "reason")?
+        let _ = require_str_field(p, "outcome")?
     } else if kind == "file.mutation_observed" {
-        "path"
+        let _ = require_str_field(p, "path")?
+        require_field(p, "before_digest")?
+        require_field(p, "after_digest")?
+        let _ = require_str_field(p, "evidence")?
     } else {
-        "verifier_id"
-    }
-    if p.get(key) is .None {
-        fail InvalidEvent { reason: "missing-payload-field" }
-    }
-    if kind == "tool.completed" && (p.get("result_ref") is .None || p.get("outcome") is .None) {
-        fail InvalidEvent { reason: "missing-payload-field" }
-    }
-    if (kind == "tool.failed" || kind == "tool.timeout") && p.get("reason") is .None {
-        fail InvalidEvent { reason: "missing-payload-field" }
+        let _ = require_str_field(p, "check_id")?
+        let _ = require_str_field(p, "verifier_id")?
+        let _ = require_str_field(p, "outcome")?
+        require_field(p, "subject_digest")?
     }
     let canonical = canonical_node(root, 0u64)?
     canonical

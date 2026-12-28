@@ -54,6 +54,36 @@ test "secret canary is stripped from every allowlisted free-text field" {
     }
 }
 
+test "nested non-string and lowercase secret canaries are redacted" {
+    let nested = "{\"schema\":\"agent-ready.event/0.1\",\"session_id\":\"S\",\"event_id\":\"E\",\"sequence\":1,\"source_sequence\":1,\"actor_id\":\"a\",\"observer_id\":\"o\",\"kind\":\"tool.failed\",\"causes\":[],\"logical_time\":0,\"observed_time\":null,\"origin\":\"imported\",\"redaction\":\"none\",\"payload\":{\"tool\":\"fake.fs.write\",\"attempt\":1,\"outcome\":\"failed\",\"reason\":{\"nested\":\"SYNTHETIC_SECRET_CANARY_DO_NOT_PERSIST\"}}}"
+    let nested_err = ""
+    let out = try {
+        redact_event_line(nested)?
+    } catch {
+        agent_ready_blood.InvalidEvent { reason } => {
+            nested_err = reason
+            ""
+        }
+    }
+    assert nested_err == "missing-or-invalid-payload-field"
+    assert !out.contains(SECRET_CANARY)
+    let lower = "{\"schema\":\"agent-ready.event/0.1\",\"session_id\":\"S\",\"event_id\":\"E\",\"sequence\":1,\"source_sequence\":1,\"actor_id\":\"a\",\"observer_id\":\"o\",\"kind\":\"file.mutation_observed\",\"causes\":[],\"logical_time\":0,\"observed_time\":null,\"origin\":\"imported\",\"redaction\":\"none\",\"payload\":{\"path\":\"sandbox/my_secret_key.txt\",\"before_digest\":null,\"after_digest\":null,\"evidence\":\"mediated\"}}"
+    let out2 = redact_event_line(lower)?
+    assert !out2.contains("my_secret_key.txt")
+}
+
+test "empty sealed segment is incomplete, not ok" {
+    provide { std.sys.MemFs } {
+        let empty = "{\"schema\":\"agent-ready.bundle/0.1\",\"session_id\":\"S-empty\",\"status\":\"sealed\",\"event_count\":0,\"root_digest\":\"$GENESIS_ROOT\"}\n"
+        write_bundle_text("/bundle-empty", MANIFEST_PATH, "$empty")?
+        write_bundle_text("/bundle-empty", SEGMENT_PATH, "")?
+        assert inspect_bundle("/bundle-empty") == r#"{"verdict":"incomplete","reason":"empty-segment"}"#
+        let replayed = agent_ready_blood.replay.replay_bundle("", empty, 10000u64)
+        assert replayed.verdict == "INCONCLUSIVE"
+        assert replayed.reason == "empty-sealed-bundle"
+    }
+}
+
 test "truncated segment tail is explicitly incomplete" {
     provide { std.sys.MemFs } {
         let _ = seal_demo("/bundle-trunc", false)?
