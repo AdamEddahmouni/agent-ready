@@ -1,0 +1,38 @@
+{
+  "corpus": "agent-ready.assurance-corpus/0",
+  "status": "experimental",
+  "event_schema": "agent-ready.event/0.1",
+  "bundle_schema": "agent-ready.bundle/0.1",
+  "receipt_schema": "agent-ready.receipt/0.1",
+  "reference_implementation": {
+    "language": "Blood",
+    "compiler": "0.0.26 (#2be6ca2d, store vintage #33f2e756)",
+    "std_store": "std-store-0.0.26-99ce75448415",
+    "verify_package": "5e39bf1df33b6f948a10ad29dc8060682bf0233d",
+    "package_capabilities": [".Stdio", ".Env", ".Fs"]
+  },
+  "vectors": {
+    "canonical": {
+      "input": "canonical-vector.ndjson",
+      "expected": "expected-canonical.json"
+    },
+    "sealed_bundle": {
+      "path": "demo-bundle",
+      "root_digest": "sha256:bb3de69a7fd142d47c2ce72deccae30246a2a371e09973e8f34b28b3e3ab29fc",
+      "event_count": 12,
+      "status": "sealed",
+      "capture_level": 0,
+      "redaction": "metadata-only"
+    },
+    "expected_receipt": {
+      "path": "expected-receipt.json",
+      "verdict": "INCONCLUSIVE",
+      "outcomes_digest": "sha256:38102f493ecd6d30a5e9f9f5ecc8552f2a4d094936ecc76d0e6670fd4400e765"
+    }
+  },
+  "limitations": [
+    "unsigned local integrity only",
+    "synthetic capture-level-0 fixture",
+    "no cryptographic provenance or enforcement claim"
+  ]
+}

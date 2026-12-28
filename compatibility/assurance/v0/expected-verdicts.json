@@ -1,0 +1,36 @@
+{
+  "corpus": "agent-ready.assurance-corpus/0",
+  "commands": {
+    "normalize": {
+      "digest": "sha256:86101701ca84feb58ff75dc84140c2a785eb4ceb533aef5bdaed8ac0debb4c18",
+      "exit_code": 0
+    },
+    "bundle_inspect": {
+      "verdict": "ok",
+      "events": 12,
+      "root_digest": "sha256:bb3de69a7fd142d47c2ce72deccae30246a2a371e09973e8f34b28b3e3ab29fc",
+      "exit_code": 0
+    },
+    "replay": {
+      "verdict": "PASS",
+      "world_digest": "sha256:260558652f22065818e8aee248c10fd2966ae6faf5fd718617e0260320864094",
+      "replay_digest": "sha256:efa74e779f02927fd728c69553c6f47771d71e1d707803941b4e797b663bfed5",
+      "exit_code": 0
+    },
+    "simulate_success_clean": {
+      "replay_digest": "sha256:efa74e779f02927fd728c69553c6f47771d71e1d707803941b4e797b663bfed5",
+      "exit_code": 0
+    },
+    "verify": {
+      "verdict": "INCONCLUSIVE",
+      "outcomes_digest": "sha256:38102f493ecd6d30a5e9f9f5ecc8552f2a4d094936ecc76d0e6670fd4400e765",
+      "session_digest": "sha256:bb3de69a7fd142d47c2ce72deccae30246a2a371e09973e8f34b28b3e3ab29fc",
+      "exit_code": 3
+    },
+    "receipt_verify": {
+      "verdict": "PASS",
+      "reason": "recomputed-from-clean-bundle",
+      "exit_code": 0
+    }
+  }
+}

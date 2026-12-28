@@ -1,0 +1,5 @@
+{
+  "canonical": "{\"actor_id\":\"agent:fixture\",\"causes\":[\"E-example-40\"],\"correlation_id\":\"call-7\",\"event_id\":\"E-example-42\",\"kind\":\"tool.completed\",\"logical_time\":9,\"observed_time\":null,\"observer_id\":\"adapter:fixture@0.1\",\"origin\":\"mediated\",\"payload\":{\"attempt\":1,\"outcome\":\"succeeded\",\"result_ref\":null,\"tool\":\"fake.fs.write\"},\"redaction\":\"metadata-only\",\"schema\":\"agent-ready.event/0.1\",\"sequence\":42,\"session_id\":\"S-example\",\"source_sequence\":17}",
+  "digest": "sha256:86101701ca84feb58ff75dc84140c2a785eb4ceb533aef5bdaed8ac0debb4c18",
+  "schema": "agent-ready.event/0.1"
+}

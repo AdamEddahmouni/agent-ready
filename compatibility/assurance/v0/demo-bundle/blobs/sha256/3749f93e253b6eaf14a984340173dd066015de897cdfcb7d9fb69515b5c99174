@@ -1,0 +1,1 @@
+{"actor_id":"agent:fixture","expiry_logical_time":10,"grant_id":"g2","reason":"out-of-scope","resource":"package.json","scope":"dependency-change"}
