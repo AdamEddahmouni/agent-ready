@@ -1,0 +1,234 @@
+namespace agent_ready_blood.recorder
+
+pub const GENESIS_ROOT: str = "0000000000000000000000000000000000000000000000000000000000000000"
+pub const SEGMENT_PATH: str = "events/000001.ndjson"
+pub const MANIFEST_PATH: str = "manifest.json"
+pub const README_PATH: str = "README.md"
+pub const MAX_SEGMENT_LINES: u64 = 10000u64
+
+pub struct RecorderError {
+    pub reason: str,
+}
+
+pub struct SegmentRecord {
+    pub event_digest: str,
+    pub chain_digest: str,
+    pub canonical: str,
+}
+
+pub fn chain_digest(prev: str, event_digest: str) -> str {
+    "sha256:${agent_ready_blood.sha256_hex("$prev:$event_digest")}"
+}
+
+pub fn event_digest(canonical: str) -> str {
+    "sha256:${agent_ready_blood.sha256_hex(canonical)}"
+}
+
+/// Safe relative path check: only fixed bundle paths and content-addressed blobs.
+pub fn safe_bundle_path(rel: str) -> str fails { RecorderError } {
+    if rel == MANIFEST_PATH || rel == SEGMENT_PATH || rel == README_PATH {
+        return rel.clone()
+    }
+    if rel.len() == 77 && rel.starts_with("blobs/sha256/") {
+        let hex = rel.split("/")[2]
+        if hex.len() == 64 {
+            for i in 0..64 {
+                let c = hex.byte(i)
+                let ok = (c >= 48 && c <= 57) || (c >= 97 && c <= 102)
+                if !ok {
+                    fail RecorderError { reason: "unsafe-blob-path" }
+                }
+            }
+            return rel.clone()
+        }
+    }
+    fail RecorderError { reason: "unsafe-bundle-path" }
+}
+
+pub fn join_bundle_path(root: str, rel: str) -> str fails { RecorderError } {
+    if root.len() == 0 || root.len() > 4096 || root.contains("..") || root.contains("\0") {
+        fail RecorderError { reason: "unsafe-root" }
+    }
+    let safe = safe_bundle_path(rel)?
+    "$root/$safe"
+}
+
+pub fn write_bundle_text(root: str, rel: str, text: str) needs { std.sys.Fs } fails { RecorderError, std.sys.IoError } {
+    let full = join_bundle_path(root, rel)?
+    let parent = full.split("/")
+    let dir = parent[0]
+    for i in 1..(parent.len() - 1) {
+        dir = "$dir/${parent[i]}"
+    }
+    std.sys.Fs.make_dir_all(dir)?
+    let bytes = std.bytes.of_str(text)
+    std.sys.Fs.write(full, bytes)?
+}
+
+pub fn write_bundle_atomic(root: str, rel: str, text: str) needs { std.sys.Fs } fails { RecorderError, std.sys.IoError } {
+    let full = join_bundle_path(root, rel)?
+    let parent = full.split("/")
+    let dir = parent[0]
+    for i in 1..(parent.len() - 1) {
+        dir = "$dir/${parent[i]}"
+    }
+    std.sys.Fs.make_dir_all(dir)?
+    let bytes = std.bytes.of_str(text)
+    std.sys.Fs.write_atomic(full, bytes.view_of())?
+}
+
+pub fn read_bundle_text(root: str, rel: str) -> str needs { std.sys.Fs } fails { RecorderError, std.sys.IoError, std.Malformed } {
+    let full = join_bundle_path(root, rel)?
+    std.sys.Fs.read_text(full)?
+}
+
+/// Compute the hash-linked segment line for one canonical event.
+pub fn make_segment_line(move prev_chain: str, canonical: str) -> str {
+    let digest = event_digest(canonical)
+    let chain = chain_digest(prev_chain, digest)
+    "$digest $chain $canonical"
+}
+
+/// Parse and verify a hash-linked segment line; returns `(chain_digest, canonical)`.
+pub fn verify_segment_line(line: str, expected_prev: str, expected_sequence: u64) -> (str, str) fails { RecorderError } {
+    if line.len() == 0 || line.len() > agent_ready_blood.MAX_EVENT_BYTES + 256 {
+        fail RecorderError { reason: "line-bounds" }
+    }
+    if line.contains("\n") || line.contains("\r") {
+        fail RecorderError { reason: "embedded-newline" }
+    }
+    let parts = line.split(" ")
+    if parts.len() != 3 {
+        fail RecorderError { reason: "malformed-segment-line" }
+    }
+    let digest = parts[0].clone()
+    let chain = parts[1].clone()
+    let canonical = parts[2].clone()
+    if event_digest(canonical) != digest {
+        fail RecorderError { reason: "event-digest-mismatch" }
+    }
+    if chain_digest(expected_prev, digest) != chain {
+        fail RecorderError { reason: "chain-mismatch" }
+    }
+    let bytes = std.bytes.of_str(canonical)
+    let doc = std.json.Doc.parse_bytes(bytes.view_of()) catch {
+        std.json.Bad { .. } => fail RecorderError { reason: "invalid-json" }
+    }
+    let root = doc.root()
+    if !root.is_object() {
+        fail RecorderError { reason: "invalid-envelope" }
+    }
+    let seq = root.get("sequence")
+    if seq is .Some(v) {
+        if v.as_u64() is .Some(n) && n == expected_sequence {
+        } else {
+            fail RecorderError { reason: "sequence-mismatch" }
+        }
+    } else {
+        fail RecorderError { reason: "missing-sequence" }
+    }
+    (chain, canonical)
+}
+
+/// Split NDJSON text into lines, rejecting oversize streams and truncated tails.
+pub fn split_segment(text: str) -> Vec<str> fails { RecorderError } {
+    if text.len() > 67108864u64 {
+        fail RecorderError { reason: "segment-too-large" }
+    }
+    if text.len() > 0 && !text.ends_with("\n") {
+        fail RecorderError { reason: "truncated-tail" }
+    }
+    let lines = text.split("\n")
+    if lines.len() > MAX_SEGMENT_LINES + 1u64 {
+        fail RecorderError { reason: "too-many-lines" }
+    }
+    let out: Vec<str> = Vec.new()
+    for i in 0..lines.len() {
+        if lines[i].len() > 0 {
+            out.push(lines[i].clone())
+        }
+    }
+    out
+}
+
+/// Independent bundle inspection: checks manifest, chain, sequence, and blob refs.
+/// Returns a canonical JSON report with verdict `ok`, `incomplete`, or `invalid`.
+pub fn inspect_bundle(root: str) -> str needs { std.sys.Fs } {
+    let manifest = read_bundle_text(root, MANIFEST_PATH) catch {
+        std.sys.IoError { .. } => return r#"{"verdict":"incomplete","reason":"manifest-missing"}"#,
+        std.Malformed { .. } => return r#"{"verdict":"invalid","reason":"manifest-not-utf8"}"#,
+        agent_ready_blood.recorder.RecorderError { reason } => return "{\"verdict\":\"invalid\",\"reason\":\"$reason\"}",
+    }
+    let mdoc = std.json.Doc.parse(manifest) catch {
+        std.json.Bad { .. } => return r#"{"verdict":"invalid","reason":"manifest-json"}"#
+    }
+    let mroot = mdoc.root()
+    let schema = mroot.get("schema")
+    if !(schema is .Some(v) && v.as_str() is .Some("agent-ready.bundle/0.1")) {
+        return r#"{"verdict":"invalid","reason":"unsupported-bundle-schema"}"#
+    }
+    let expected_root = mroot.get("root_digest")
+    let expected_count = mroot.get("event_count")
+    if expected_root is .None || expected_count is .None {
+        return r#"{"verdict":"invalid","reason":"manifest-missing-fields"}"#
+    }
+    let segment = read_bundle_text(root, SEGMENT_PATH) catch {
+        std.sys.IoError { .. } => return r#"{"verdict":"incomplete","reason":"segment-missing"}"#,
+        std.Malformed { .. } => return r#"{"verdict":"invalid","reason":"segment-not-utf8"}"#,
+        agent_ready_blood.recorder.RecorderError { reason } => return "{\"verdict\":\"invalid\",\"reason\":\"$reason\"}",
+    }
+    let lines = split_segment(segment) catch {
+        agent_ready_blood.recorder.RecorderError { reason } =>
+            return "{\"verdict\":\"incomplete\",\"reason\":\"$reason\"}"
+    }
+    let expected_len = 0u64
+    if expected_count is .Some(c) {
+        expected_len = c.as_u64() ?? 0u64
+    }
+    if lines.len() != expected_len {
+        return r#"{"verdict":"incomplete","reason":"event-count-mismatch"}"#
+    }
+    let prev = GENESIS_ROOT
+    for i in 0..lines.len() {
+        let checked = verify_segment_line(lines[i], prev, i + 1u64) catch {
+            agent_ready_blood.recorder.RecorderError { reason } =>
+                return "{\"verdict\":\"invalid\",\"reason\":\"$reason\",\"line\":${i + 1u64}}"
+        }
+        prev = checked.0
+    }
+    let want_root = ""
+    if expected_root is .Some(r) {
+        want_root = r.as_str() ?? ""
+    }
+    if prev != want_root {
+        return r#"{"verdict":"invalid","reason":"root-digest-mismatch"}"#
+    }
+    // Check content-addressed artifacts referenced in the manifest.
+    let artifacts = mroot.get("artifacts")
+    if artifacts is .Some(list) {
+        for i in 0..list.len() {
+            let entry = list.at(i)
+            if entry is .Some(e) {
+                let path = e.get("path")
+                let digest = e.get("digest")
+                if path is .Some(p) && digest is .Some(d) {
+                    if p.as_str() is .None || d.as_str() is .None {
+                        return r#"{"verdict":"invalid","reason":"bad-artifact-entry"}"#
+                    }
+                    let rel = p.as_str() ?? ""
+                    let want = d.as_str() ?? ""
+                    let content = read_bundle_text(root, rel) catch {
+                        std.sys.IoError { .. } => return r#"{"verdict":"incomplete","reason":"missing-blob"}"#,
+                        std.Malformed { .. } => return r#"{"verdict":"invalid","reason":"blob-not-utf8"}"#,
+                        agent_ready_blood.recorder.RecorderError { reason } =>
+                            return "{\"verdict\":\"invalid\",\"reason\":\"$reason\"}",
+                    }
+                    if event_digest(content) != want {
+                        return r#"{"verdict":"invalid","reason":"blob-digest-mismatch"}"#
+                    }
+                }
+            }
+        }
+    }
+    "{\"verdict\":\"ok\",\"events\":${lines.len()},\"root_digest\":\"$prev\"}"
+}
