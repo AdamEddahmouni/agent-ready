@@ -87,7 +87,15 @@ priv fn safe_chars(value: str) -> bool {
     if value.len() == 0u64 || value.len() > 256u64 {
         return false
     }
-    if value.contains("SECRET") || value.contains("CANARY") || value.contains("TOKEN") || value.contains("PASSWORD") {
+    if value.contains("SECRET")
+        || value.contains("secret")
+        || value.contains("CANARY")
+        || value.contains("canary")
+        || value.contains("TOKEN")
+        || value.contains("token")
+        || value.contains("PASSWORD")
+        || value.contains("password")
+    {
         return false
     }
     for i in 0..value.len() {
@@ -126,6 +134,74 @@ pub fn sanitize_metadata(key: str, value: str) -> str {
     "redacted"
 }
 
+/// Recursive sanitization: free-text strings are constrained at every nesting level,
+/// so nested objects/arrays cannot bypass redaction.
+priv fn sanitize_node(key: str, n: std.json.DocNode, depth: u64) -> str fails { agent_ready_blood.InvalidEvent } {
+    if depth > agent_ready_blood.MAX_DEPTH {
+        fail agent_ready_blood.InvalidEvent { reason: "depth-exceeded" }
+    }
+    if n.is_str() {
+        return std.json.encode(sanitize_metadata(key, n.as_str() ?? ""))
+    }
+    if n.is_array() {
+        let acc = "["
+        let first = true
+        let it = n.elems()
+        loop {
+            let next = it.next(n)
+            if next is .Some(child) {
+                if !first {
+                    acc.push(",")
+                }
+                acc.push(sanitize_node(key, child, depth + 1u64)?)
+                first = false
+                continue
+            }
+            break
+        }
+        acc.push("]")
+        return acc
+    }
+    if n.is_object() {
+        let pairs: Vec<(str, str)> = Vec.new()
+        let it = n.fields()
+        loop {
+            let next = it.next(n)
+            if next is .Some(field) {
+                pairs.push((field.key_str(), sanitize_node(field.key_str(), field.value, depth + 1u64)?))
+                continue
+            }
+            break
+        }
+        for i in 0..pairs.len() {
+            let best = i
+            for j in (i + 1u64)..pairs.len() {
+                if pairs[j].0 < pairs[best].0 {
+                    best = j
+                }
+            }
+            if best != i {
+                let tmp = pairs[i].clone()
+                pairs[i] = pairs[best].clone()
+                pairs[best] = tmp
+            }
+        }
+        let acc = "{"
+        for i in 0..pairs.len() {
+            if i > 0u64 {
+                acc.push(",")
+            }
+            acc.push(std.json.encode(pairs[i].0))
+            acc.push(":")
+            acc.push(pairs[i].1)
+        }
+        acc.push("}")
+        return acc
+    }
+    let output = agent_ready_blood.canonical_node(n, depth)?
+    output
+}
+
 pub fn filtered_payload(payload: std.json.DocNode) -> str fails { agent_ready_blood.InvalidEvent } {
     let pairs: Vec<(str, str)> = Vec.new()
     let it = payload.fields()
@@ -134,13 +210,7 @@ pub fn filtered_payload(payload: std.json.DocNode) -> str fails { agent_ready_bl
         if next is .Some(field) {
             let key = field.key_str()
             if allowed_key(key) {
-                if field.value.is_str() {
-                    let raw = field.value.as_str() ?? ""
-                    let safe = sanitize_metadata(key, raw)
-                    pairs.push((key, std.json.encode(safe)))
-                } else {
-                    pairs.push((key, agent_ready_blood.canonical_node(field.value, 1u64)?))
-                }
+                pairs.push((key, sanitize_node(key, field.value, 1u64)?))
             }
             continue
         }

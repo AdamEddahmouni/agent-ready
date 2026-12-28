@@ -277,11 +277,11 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
             return 2u8
         }
         let seeds_str = flag_value(args, "--seeds")
-        if seeds_str == "0" {
+        let seeds = parse_budget(seeds_str)
+        if seeds < 1u64 {
             std.sys.Stdio.eprintln("test --campaign: --seeds must be >= 1")
             return 2u8
         }
-        let seeds = parse_budget(seeds_str)
         let report = agent_ready_blood.robustness.campaign(seeds)
         std.sys.Stdio.write_out("$report\n")?
         if report.contains("\"false_passes\":0") {
@@ -331,7 +331,10 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
         if policy.len() == 0 {
             policy = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         }
-        let verifier_digest = "sha256:${agent_ready_blood.sha256_hex(agent_ready_blood.verify.VERIFIER_ID)}"
+        let verifier_digest = flag_value(args, "--verifier")
+        if verifier_digest.len() == 0 {
+            verifier_digest = "sha256:${agent_ready_blood.sha256_hex(agent_ready_blood.verify.VERIFIER_ID)}"
+        }
         let budget_str = flag_value(args, "--budget")
         let budget = parse_budget(budget_str)
         let result = agent_ready_blood.verify.evaluate_profile(segment, manifest, candidate, policy, verifier_digest, budget)
@@ -412,7 +415,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
     }
     if command == "replay" {
         if args.len() < 2 {
-            std.sys.Stdio.eprintln("usage: agent-ready-blood replay <bundle-dir> [--strict]")
+            std.sys.Stdio.eprintln("usage: agent-ready-blood replay <bundle-dir> [--strict] (strict is the only replay mode; --strict is an explicit no-op)")
             return 2u8
         }
         let dir = args[1]

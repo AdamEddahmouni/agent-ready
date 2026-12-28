@@ -84,6 +84,9 @@ pub fn replay_bundle(segment_text: str, manifest_json: str, budget: u64) -> Repl
     if lines.len() != count {
         return make_result("INCONCLUSIVE", "event-count-mismatch", 0u64, lines.len(), base)
     }
+    if lines.len() == 0u64 {
+        return make_result("INCONCLUSIVE", "empty-sealed-bundle", 0u64, 0u64, base)
+    }
     let result = replay_segment(segment_text, 0u64, budget)
     if result.verdict != "PASS" {
         return result

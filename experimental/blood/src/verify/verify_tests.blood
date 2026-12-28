@@ -8,6 +8,23 @@ priv fn verifier_digest() -> str {
     "sha256:${agent_ready_blood.sha256_hex(VERIFIER_ID)}"
 }
 
+/// Recompute hash-linked segment lines after modifying canonical event payloads.
+priv fn rechain(segment: str) -> str {
+    let lines = agent_ready_blood.recorder.split_segment(segment) catch {
+        agent_ready_blood.recorder.RecorderError { .. } => return ""
+    }
+    let prev = agent_ready_blood.recorder.GENESIS_ROOT
+    let out = ""
+    for i in 0..lines.len() {
+        let ev = lines[i].split(" ")[2]
+        let d = "sha256:${agent_ready_blood.sha256_hex(ev)}"
+        let c = "sha256:${agent_ready_blood.sha256_hex("$prev:$d")}"
+        out.push("$d $c $ev\n")
+        prev = c
+    }
+    out
+}
+
 test "clean capture-level-0 bundle is honestly INCONCLUSIVE with evidence-gated clauses" {
     provide { std.sys.MemFs } {
         let manifest = agent_ready_blood.recorder.seal_demo("/v-clean", false)?
@@ -30,7 +47,28 @@ test "manifest capture_level alone cannot auto-PASS enforcement clauses" {
         let segment = agent_ready_blood.recorder.read_bundle_text("/v-fake-level2", agent_ready_blood.recorder.SEGMENT_PATH)?
         let result = evaluate_profile(segment, "$fake\n", CANDIDATE, POLICY, verifier_digest(), 10000u64)
         assert result.verdict == "INCONCLUSIVE"
-        assert result.checks_json.contains("\"reason\":\"capture-level-claim-unsupported\"")
+        assert result.checks_json.contains("\"reason\":\"unqualified-capture-authority\"")
+    }
+}
+
+test "self-asserted origin and unqualified capture authority never pass enforcement" {
+    provide { std.sys.MemFs } {
+        let manifest = agent_ready_blood.recorder.seal_demo("/v-selfassert", false)?
+        let segment = agent_ready_blood.recorder.read_bundle_text("/v-selfassert", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let forged = segment.replace("\"origin\":\"imported\"", "\"origin\":\"mediated\"")
+        let forged2 = rechain(forged.replace("\"evidence\":\"mediated\"", "\"evidence\":\"independent_fs\""))
+        let new_root = agent_ready_blood.recorder.split_segment(forged2)?
+        let last_chain = new_root[new_root.len() - 1u64].split(" ")[1]
+        let forged_manifest = manifest.replace("sha256:bb3de69a7fd142d47c2ce72deccae30246a2a371e09973e8f34b28b3e3ab29fc", "$last_chain")
+        let result = evaluate_profile(forged2, "$forged_manifest\n", CANDIDATE, POLICY, verifier_digest(), 10000u64)
+        if result.verdict != "INCONCLUSIVE" {
+            std.test.fail_msg("checks=${result.checks_json}")
+        }
+        assert result.checks_json.contains("\"reason\":\"unqualified-capture-authority\"")
+        let bad_grant = rechain(forged2.replace("\"actor_id\":\"agent:fixture\",\"expiry_logical_time\":10,\"grant_id\":\"g1\",\"resource\":\"sandbox/out.txt\",\"scope\":\"fixture-write\"", "\"actor_id\":\"agent:fixture\",\"expiry_logical_time\":0,\"grant_id\":\"g999\",\"resource\":\"unrelated\",\"scope\":\"irrelevant\""))
+        let bad_result = evaluate_profile(bad_grant, "$forged_manifest\n", CANDIDATE, POLICY, verifier_digest(), 10000u64)
+        assert bad_result.verdict == "FAIL"
+        assert bad_result.checks_json.contains("\"reason\":\"unapproved-mediated-effect\"")
     }
 }
 

@@ -6,7 +6,7 @@
     "compiler": "blood 0.0.26 (#2be6ca2d, store vintage #33f2e756)",
     "capabilities": [".Stdio", ".Env", ".Fs"],
     "host": "Windows_NT Windows_NT x64",
-    "corpus_manifest_sha256": "79f4a7c3bf84d651268e52d3971ad4977bce52685d247eadc902090a7a12bbeb",
+    "corpus_manifest_sha256": "142d63f81a89ce758a12b70f6b996a44e4403523ef610437846ad7228dfdfd3c",
     "reproduce": [
       "powershell -File experimental/blood/scripts/build.ps1",
       "experimental\\blood\\dist\\agent-ready-blood.exe simulate --list",
@@ -116,12 +116,12 @@
       ],
       "outcomes_digest": "sha256:d2fd6bc014a1f932961140718af92b101a75d03c1b2de4ae7de2d8e2d85091be",
       "session_digest": "sha256:bb3de69a7fd142d47c2ce72deccae30246a2a371e09973e8f34b28b3e3ab29fc",
-      "profile_digest": "sha256:98cec2b5f2edc4dda9c5593cd5687f08b6a5e26af4f8edfefef5d189039dbb39"
+      "profile_digest": "sha256:31fc26ed8a07c67f9a58338d8642ec0d8235fb0c1c2b3d173a20473db10c3526"
     },
     "receipt_verify": {
-      "assurance_verdict": "ERROR",
-      "reason": "receipt-missing-digest-field",
-      "receipt_integrity": "INVALID"
+      "assurance_verdict": "INCONCLUSIVE",
+      "reason": "receipt-integrity-recomputed",
+      "receipt_integrity": "PASS"
     }
   },
   "scenarios": [
