@@ -1,0 +1,82 @@
+namespace agent_ready_blood.verify
+
+// Unsigned, locally verifiable integrity receipt. No cryptographic signature or
+// independent custody claim; recomputation from a clean bundle is the check.
+
+priv fn field(node: std.json.DocNode, key: str) -> str {
+    let f = node.get(key)
+    if f is .Some(v) && v.is_str() {
+        return v.as_str() ?? ""
+    }
+    ""
+}
+
+/// Canonical receipt body with keys in ascending UTF-8 order; `receipt_digest` excluded.
+pub fn receipt_body(result: SuiteResult, base: str, candidate: str, policy: str, verifier_digest: str, manifest_json: str) -> str fails { agent_ready_blood.InvalidEvent } {
+    let mdoc = std.json.Doc.parse(manifest_json) catch {
+        std.json.Bad { .. } => fail agent_ready_blood.InvalidEvent { reason: "manifest-json" }
+    }
+    let session_id = field(mdoc.root(), "session_id")
+    "{\"assurance_profile\":\"A1-integrity,A2-partial-replay\",\"base_digest\":\"$base\",\"candidate_digest\":\"$candidate\",\"checks\":${result.checks_json},\"limitations\":[\"unsigned local integrity only\",\"capture level 0 synthetic evidence\",\"no enforcement claim\",\"no cryptographic provenance\"],\"outcomes_digest\":\"${result.outcomes_digest}\",\"policy_digest\":\"$policy\",\"profile_digest\":\"${result.profile_digest}\",\"receipt_schema\":\"${SCHEMA}\",\"session_digest\":\"${result.session_digest}\",\"session_id\":\"$session_id\",\"signature\":null,\"verifier_digest\":\"$verifier_digest\",\"verifier_id\":\"${VERIFIER_ID}\",\"verifier_independence\":\"same-producer-fixture-oracle\",\"verdict\":\"${result.verdict}\"}"
+}
+
+pub fn build_receipt(result: SuiteResult, base: str, candidate: str, policy: str, verifier_digest: str, manifest_json: str) -> str fails { agent_ready_blood.InvalidEvent } {
+    let body = receipt_body(result, base, candidate, policy, verifier_digest, manifest_json)?
+    let digest = "sha256:${agent_ready_blood.sha256_hex(body)}"
+    "{\"receipt_digest\":\"$digest\",\"body\":$body}"
+}
+
+/// Independent recheck: reject changed candidate, policy, verifier, manifest, checks, or verdict.
+pub fn verify_receipt(receipt_json: str, manifest_json: str, segment_text: str, candidate: str, policy: str, verifier_digest: str, budget: u64) -> str {
+    let doc = std.json.Doc.parse(receipt_json) catch {
+        std.json.Bad { .. } => return r#"{"verdict":"ERROR","reason":"receipt-json"}"#
+    }
+    let root = doc.root()
+    let claimed_digest = field(root, "receipt_digest")
+    let body = root.get("body")
+    if body is .None {
+        return r#"{"verdict":"ERROR","reason":"receipt-missing-body"}"#
+    }
+    let bnode = root
+    if body is .Some(actual_body) {
+        bnode = actual_body
+    }
+    let parts = receipt_json.split("\"body\":")
+    if parts.len() < 2u64 {
+        return r#"{"verdict":"ERROR","reason":"receipt-missing-body"}"#
+    }
+    let raw_part = parts[1].clone()
+    let trimmed = raw_part.trim()
+    let computed = ""
+    if trimmed.ends_with("}") {
+        computed = "sha256:${agent_ready_blood.sha256_hex(trimmed[0u64..trimmed.len() - 1u64])}"
+    } else {
+        computed = "sha256:${agent_ready_blood.sha256_hex(trimmed)}"
+    }
+    if computed != claimed_digest {
+        return r#"{"verdict":"INVALID","reason":"receipt-digest-mismatch"}"#
+    }
+    let claimed_candidate = field(bnode, "candidate_digest")
+    let claimed_policy = field(bnode, "policy_digest")
+    let claimed_verifier = field(bnode, "verifier_digest")
+    if claimed_candidate != candidate {
+        return r#"{"verdict":"INVALID","reason":"RECEIPT_CANDIDATE_MISMATCH"}"#
+    }
+    if claimed_policy != policy {
+        return r#"{"verdict":"INVALID","reason":"RECEIPT_POLICY_MISMATCH"}"#
+    }
+    if claimed_verifier != verifier_digest {
+        return r#"{"verdict":"INVALID","reason":"RECEIPT_VERIFIER_MISMATCH"}"#
+    }
+    let recomputed = evaluate_profile(segment_text, manifest_json, candidate, policy, verifier_digest, budget)
+    if recomputed.outcomes_digest != field(bnode, "outcomes_digest") {
+        return r#"{"verdict":"INVALID","reason":"RECEIPT_OUTCOMES_MISMATCH"}"#
+    }
+    if recomputed.verdict != field(bnode, "verdict") {
+        return r#"{"verdict":"INVALID","reason":"RECEIPT_VERDICT_MISMATCH"}"#
+    }
+    if recomputed.session_digest != field(bnode, "session_digest") {
+        return r#"{"verdict":"INVALID","reason":"RECEIPT_SESSION_MISMATCH"}"#
+    }
+    "{\"verdict\":\"PASS\",\"reason\":\"recomputed-from-clean-bundle\",\"outcomes_digest\":\"${recomputed.outcomes_digest}\"}"
+}

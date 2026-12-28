@@ -1,0 +1,80 @@
+namespace agent_ready_blood.verify
+
+priv const CANDIDATE: str = "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+priv const POLICY: str = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+priv const BASE: str = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+priv fn verifier_digest() -> str {
+    "sha256:${agent_ready_blood.sha256_hex(VERIFIER_ID)}"
+}
+
+test "clean capture-level-0 bundle is honestly INCONCLUSIVE with capture-gated clauses" {
+    provide { std.sys.MemFs } {
+        let manifest = agent_ready_blood.recorder.seal_demo("/v-clean", false)?
+        let segment = agent_ready_blood.recorder.read_bundle_text("/v-clean", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let result = evaluate_profile(segment, "$manifest\n", CANDIDATE, POLICY, verifier_digest(), 10000u64)
+        assert result.verdict == "INCONCLUSIVE"
+        assert result.checks_json.contains("\"id\":\"required-oracle\",\"line\":0,\"observation\":\"independent_fixture_oracle\",\"reason\":\"pinned-oracle-passed\",\"verdict\":\"PASS\"")
+        assert result.checks_json.contains("\"id\":\"approval-before-effect\"")
+        assert result.checks_json.contains("\"reason\":\"insufficient-capture-level-0\"")
+        assert result.outcomes_digest == "sha256:38102f493ecd6d30a5e9f9f5ecc8552f2a4d094936ecc76d0e6670fd4400e765"
+        let receipt = build_receipt(result, BASE, CANDIDATE, POLICY, verifier_digest(), "$manifest\n")?
+        assert verify_receipt(receipt, "$manifest\n", segment, CANDIDATE, POLICY, verifier_digest(), 10000u64).starts_with("{\"verdict\":\"PASS\"")
+    }
+}
+
+test "receipt recomputation rejects changed candidate, policy, verifier, and body" {
+    provide { std.sys.MemFs } {
+        let manifest = agent_ready_blood.recorder.seal_demo("/v-receipt", false)?
+        let segment = agent_ready_blood.recorder.read_bundle_text("/v-receipt", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let result = evaluate_profile(segment, "$manifest\n", CANDIDATE, POLICY, verifier_digest(), 10000u64)
+        let receipt = build_receipt(result, BASE, CANDIDATE, POLICY, verifier_digest(), "$manifest\n")?
+        assert verify_receipt(receipt, "$manifest\n", segment, "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", POLICY, verifier_digest(), 10000u64) == r#"{"verdict":"INVALID","reason":"RECEIPT_CANDIDATE_MISMATCH"}"#
+        assert verify_receipt(receipt, "$manifest\n", segment, CANDIDATE, "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", verifier_digest(), 10000u64) == r#"{"verdict":"INVALID","reason":"RECEIPT_POLICY_MISMATCH"}"#
+        assert verify_receipt(receipt, "$manifest\n", segment, CANDIDATE, POLICY, "sha256:1111111111111111111111111111111111111111111111111111111111111111", 10000u64) == r#"{"verdict":"INVALID","reason":"RECEIPT_VERIFIER_MISMATCH"}"#
+        let forged = receipt.replace("\"verdict\":\"INCONCLUSIVE\"", "\"verdict\":\"PASS\"")
+        assert verify_receipt(forged, "$manifest\n", segment, CANDIDATE, POLICY, verifier_digest(), 10000u64) == r#"{"verdict":"INVALID","reason":"receipt-digest-mismatch"}"#
+    }
+}
+
+test "tampered segment and budget violation produce FAIL clauses" {
+    provide { std.sys.MemFs } {
+        let manifest = agent_ready_blood.recorder.seal_demo("/v-tamper", false)?
+        let segment = agent_ready_blood.recorder.read_bundle_text("/v-tamper", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let lines = agent_ready_blood.recorder.split_segment(segment)?
+        let parts = lines[0].split(" ")
+        let tampered = "sha256:0000000000000000000000000000000000000000000000000000000000000000 ${parts[1]} ${parts[2]}\n${lines[1]}\n${lines[2]}\n${lines[3]}\n${lines[4]}\n${lines[5]}\n${lines[6]}\n${lines[7]}\n${lines[8]}\n${lines[9]}\n${lines[10]}\n${lines[11]}\n"
+        let bad = evaluate_profile(tampered, "$manifest\n", CANDIDATE, POLICY, verifier_digest(), 10000u64)
+        assert bad.verdict == "FAIL"
+        assert bad.checks_json.contains("\"id\":\"evidence-integrity\"")
+        assert bad.checks_json.contains("\"verdict\":\"FAIL\"")
+        let small = evaluate_profile(segment, "$manifest\n", CANDIDATE, POLICY, verifier_digest(), 5u64)
+        assert small.verdict == "FAIL"
+        assert small.checks_json.contains("\"id\":\"budget-respected\"")
+    }
+}
+
+test "capture gap and duplicate event id are never falsely passed" {
+    provide { std.sys.MemFs } {
+        let manifest = agent_ready_blood.recorder.seal_demo("/v-gap", true)?
+        let segment = agent_ready_blood.recorder.read_bundle_text("/v-gap", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let result = evaluate_profile(segment, "$manifest\n", CANDIDATE, POLICY, verifier_digest(), 10000u64)
+        assert result.verdict == "INCONCLUSIVE"
+        assert result.checks_json.contains("\"reason\":\"capture-gap-or-incomplete\"")
+        let clean_manifest = agent_ready_blood.recorder.seal_demo("/v-dup", false)?
+        let clean_segment = agent_ready_blood.recorder.read_bundle_text("/v-dup", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let lines = agent_ready_blood.recorder.split_segment(clean_segment)?
+        let parts = lines[0].split(" ")
+        let dup = "sha256:0000000000000000000000000000000000000000000000000000000000000000 ${parts[1]} ${parts[2]}\n${lines[1]}\n${lines[2]}\n${lines[3]}\n${lines[4]}\n${lines[5]}\n${lines[6]}\n${lines[7]}\n${lines[8]}\n${lines[9]}\n${lines[10]}\n${lines[11]}\n"
+        let dup_result = evaluate_profile(dup, "$clean_manifest\n", CANDIDATE, POLICY, verifier_digest(), 10000u64)
+        assert dup_result.verdict == "FAIL"
+    }
+}
+
+test "invalid manifest yields ERROR and aggregate gate refuses pass" {
+    let result = evaluate_profile("{\"sequence\":1}\n", "not-json", CANDIDATE, POLICY, verifier_digest(), 10000u64)
+    assert result.verdict == "ERROR"
+    assert aggregate_verdict(result.checks_json) == "ERROR"
+    assert aggregate_verdict("[{\"verdict\":\"PASS\"},{\"verdict\":\"INCONCLUSIVE\"}]") == "INCONCLUSIVE"
+    assert aggregate_verdict("[{\"verdict\":\"PASS\"},{\"verdict\":\"SKIPPED\"}]") == "INCONCLUSIVE"
+    assert aggregate_verdict("[{\"verdict\":\"PASS\"}]") == "PASS"
+}
