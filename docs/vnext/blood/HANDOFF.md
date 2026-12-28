@@ -56,7 +56,7 @@ Execute `Agent-Ready-Blood-Master-Roadmap.md` (archived at [AGENT-READY-BLOOD-MA
 ## Safety / privacy / compat checks and residual risks
 
 - Compile-time `[.Stdio, .Env, .Fs]`; CI `check:blood-assurance` enforces no `.Net`/`.Process`/FFI/unsafe/network tokens and corpus integrity.
-- Three independent read-only verifications completed; all confirmed critical/high/medium defects from the first two audits remediated with regression tests (PR #111 and PR #123). Third verification of PR #123 reported in PR #123.
+- Three independent read-only verifications completed; all confirmed critical/high/medium defects from the first two audits remediated with regression tests (PR #111 and PR #123). Third independent verification of PR #123 confirmed all N1–N7 fixes and identified one residual mixed-case secret-marker bypass, fixed in PR #125 with regression test. No open workstream PRs; frozen v1 unchanged.
 - Residual risks documented in [RELEASE-QUALIFICATION.md](../../../experimental/blood/RELEASE-QUALIFICATION.md) and [workstream-register.md](workstream-register.md).
 
 ## Upstream blocker IDs / minimum repro
