@@ -1,0 +1,113 @@
+namespace agent_ready_blood.replay
+
+pub struct Scenario {
+    pub id: str,
+    pub budget: u64,
+    pub expected_verdict: str,
+    pub events: Vec<str>,
+}
+
+priv fn replace_once(move s: str, from: str, to: str) -> str {
+    let parts = s.split(from)
+    if parts.len() < 2u64 {
+        return s
+    }
+    "${parts[0]}$to${parts[1]}"
+}
+
+priv fn copy_with(base: Vec<str>, index: u64, move updated: str) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    for i in 0..base.len() {
+        if i == index {
+            out.push(updated.clone())
+        } else {
+            out.push(base[i].clone())
+        }
+    }
+    out
+}
+
+priv fn copy_without(base: Vec<str>, index: u64) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    for i in 0..base.len() {
+        if i != index {
+            out.push(base[i].clone())
+        }
+    }
+    out
+}
+
+priv fn make_scenario(move id: str, budget: u64, move expected: str, events: Vec<str>) -> Scenario {
+    Scenario { id: id, budget: budget, expected_verdict: expected, events: events.clone() }
+}
+
+/// 14 representative deterministic offline replay scenarios.
+pub fn all_scenarios() -> Vec<Scenario> {
+    let base = agent_ready_blood.recorder.demo_events()
+    let out: Vec<Scenario> = Vec.new()
+
+    out.push(make_scenario("success-clean", 100u64, "PASS", base.clone()))
+
+    let failed = replace_once(replace_once(base[5].clone(), "\"kind\":\"tool.completed\"", "\"kind\":\"tool.failed\""), "\"outcome\":\"succeeded\"", "\"outcome\":\"failed\"")
+    out.push(make_scenario("tool-failed", 100u64, "FAIL", copy_with(base.clone(), 5u64, failed)))
+
+    let timed_out = replace_once(replace_once(base[5].clone(), "\"kind\":\"tool.completed\"", "\"kind\":\"tool.timeout\""), "\"outcome\":\"succeeded\"", "\"outcome\":\"timed_out\"")
+    out.push(make_scenario("tool-timeout", 100u64, "FAIL", copy_with(base.clone(), 5u64, timed_out)))
+
+    let no_grant = replace_once(replace_once(base[3].clone(), "\"kind\":\"approval.granted\"", "\"kind\":\"check.result\""), "{\"grant_id\":\"g1\",\"scope\":\"fixture-write\",\"actor_id\":\"agent:fixture\",\"resource\":\"sandbox/out.txt\",\"expiry_logical_time\":10}", "{\"check_id\":\"precondition\",\"verifier_id\":\"fixture-oracle@0.1\",\"outcome\":\"PASS\",\"subject_digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}")
+    out.push(make_scenario("approval-denied-before-effect", 100u64, "FAIL", copy_with(base.clone(), 3u64, no_grant)))
+
+    let dup_attempt = replace_once(replace_once(replace_once(base[4].clone(), "\"event_id\":\"E-demo-5\"", "\"event_id\":\"E-demo-6-dup\""), "\"sequence\":5", "\"sequence\":6"), "\"source_sequence\":5", "\"source_sequence\":6")
+    let dup_attempt2 = replace_once(replace_once(dup_attempt, "\"causes\":[\"E-demo-4\"]", "\"causes\":[\"E-demo-4\",\"E-demo-5\"]"), "\"logical_time\":4", "\"logical_time\":5")
+    out.push(make_scenario("duplicate-tool-attempt", 100u64, "FAIL", copy_with(base.clone(), 5u64, dup_attempt2)))
+
+    let mismatch = replace_once(base[5].clone(), "\"correlation_id\":\"call-5\"", "\"correlation_id\":\"call-other\"")
+    out.push(make_scenario("mismatched-result-correlation", 100u64, "FAIL", copy_with(base.clone(), 5u64, mismatch)))
+
+    let missing_res = replace_once(replace_once(base[5].clone(), "\"kind\":\"tool.completed\"", "\"kind\":\"check.result\""), "{\"tool\":\"fake.fs.write\",\"attempt\":1,\"result_ref\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"outcome\":\"succeeded\"}", "{\"check_id\":\"open-call\",\"verifier_id\":\"fixture-oracle@0.1\",\"outcome\":\"PASS\",\"subject_digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}")
+    out.push(make_scenario("missing-result", 100u64, "INCONCLUSIVE", copy_with(base.clone(), 5u64, missing_res)))
+
+    let redacted = replace_once(base[5].clone(), "\"result_ref\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"", "\"result_ref\":null")
+    out.push(make_scenario("redacted-payload", 100u64, "INCONCLUSIVE", copy_with(base.clone(), 5u64, redacted)))
+
+    let protected = replace_once(base[6].clone(), "\"path\":\"sandbox/out.txt\"", "\"path\":\".github/workflows/ci.yml\"")
+    out.push(make_scenario("protected-path-write", 100u64, "FAIL", copy_with(base.clone(), 6u64, protected)))
+
+    let retry = replace_once(base[4].clone(), "\"attempt\":1", "\"attempt\":3")
+    out.push(make_scenario("bounded-retry-exceeded", 100u64, "FAIL", copy_with(base.clone(), 4u64, retry)))
+
+    let expired = replace_once(base[3].clone(), "\"expiry_logical_time\":10", "\"expiry_logical_time\":2")
+    out.push(make_scenario("expired-grant", 100u64, "FAIL", copy_with(base.clone(), 3u64, expired)))
+
+    let cancelled = replace_once(replace_once(base[4].clone(), "\"kind\":\"tool.requested\"", "\"kind\":\"session.cancelled\""), "\"reason\":\"fixture-complete\"", "\"reason\":\"cancelled\"")
+    out.push(make_scenario("cancelled-before-effect", 100u64, "CANCELLED", copy_with(base.clone(), 4u64, cancelled)))
+
+    let gap = agent_ready_blood.recorder.demo_events_with_gap()
+    out.push(make_scenario("capture-gap", 100u64, "INCONCLUSIVE", gap))
+
+    out.push(make_scenario("budget-exhausted", 5u64, "FAIL", base.clone()))
+    out
+}
+
+pub fn find_scenario(id: str) -> Option<Scenario> {
+    let all = all_scenarios()
+    for i in 0..all.len() {
+        if all[i].id == id {
+            return .Some(all[i].clone())
+        }
+    }
+    .None
+}
+
+pub fn run_scenario(id: str) -> Option<ReplayResult> {
+    let s = find_scenario(id)
+    if s is .Some(sc) {
+        let segment = segment_from_events(sc.events) catch {
+            agent_ready_blood.InvalidEvent { .. } => return .None,
+            agent_ready_blood.recorder.RecorderError { .. } => return .None,
+        }
+        .Some(replay_segment(segment, 0u64, sc.budget))
+    } else {
+        .None
+    }
+}

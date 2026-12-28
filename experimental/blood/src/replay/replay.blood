@@ -1,0 +1,74 @@
+namespace agent_ready_blood.replay
+
+pub struct ReplayResult {
+    pub verdict: str,
+    pub reason: str,
+    pub line: u64,
+    pub events_processed: u64,
+    pub world_digest: str,
+    pub replay_digest: str,
+}
+
+pub fn replay_json(result: ReplayResult) -> str {
+    "{\"verdict\":\"${result.verdict}\",\"reason\":\"${result.reason}\",\"line\":${result.line},\"events_processed\":${result.events_processed},\"world_digest\":\"${result.world_digest}\",\"replay_digest\":\"${result.replay_digest}\"}"
+}
+
+fn make_result(move verdict: str, move reason: str, line: u64, processed: u64, world: agent_ready_blood.world.WorldState) -> ReplayResult {
+    let wdigest = agent_ready_blood.world.world_digest(world)
+    let canonical = "{\"events_processed\":$processed,\"line\":$line,\"reason\":\"$reason\",\"verdict\":\"$verdict\",\"world_digest\":\"$wdigest\"}"
+    ReplayResult {
+        verdict: verdict,
+        reason: reason,
+        line: line,
+        events_processed: processed,
+        world_digest: wdigest,
+        replay_digest: "sha256:${agent_ready_blood.sha256_hex(canonical)}",
+    }
+}
+
+/// Strict replay over a hash-linked segment. Stops at first divergence.
+/// Pure: no host filesystem, network, clock, randomness, or process effects.
+pub fn replay_segment(segment_text: str, start_logical: u64, budget: u64) -> ReplayResult {
+    let lines = agent_ready_blood.recorder.split_segment(segment_text) catch {
+        agent_ready_blood.recorder.RecorderError { reason } =>
+            return make_result("INCONCLUSIVE", reason, 0u64, 0u64, agent_ready_blood.world.initial_world(start_logical, budget))
+    }
+    let world = agent_ready_blood.world.initial_world(start_logical, budget)
+    let prev = agent_ready_blood.recorder.GENESIS_ROOT
+    let processed = 0u64
+    for i in 0..lines.len() {
+        let line_no = i + 1u64
+        let checked = agent_ready_blood.recorder.verify_segment_line(lines[i], prev, line_no) catch {
+            agent_ready_blood.recorder.RecorderError { reason } =>
+                return make_result("INCONCLUSIVE", reason, line_no, processed, world)
+        }
+        prev = checked.0
+        let canonical = checked.1
+        agent_ready_blood.world.apply_event(mut world, canonical, line_no)
+        processed = line_no
+        if world.stopped {
+            break
+        }
+    }
+    if world.verdict == "PASS" && world.active_calls.len() > 0u64 {
+        return make_result("INCONCLUSIVE", "missing-tool-result", 0u64, processed, world)
+    }
+    make_result(world.verdict.clone(), world.divergence_reason.clone(), world.first_divergence_line, processed, world)
+}
+
+/// Build a hash-linked segment from canonical event lines (pure).
+pub fn segment_from_events(events: Vec<str>) -> str fails { agent_ready_blood.InvalidEvent, agent_ready_blood.recorder.RecorderError } {
+    let out = ""
+    let chain = agent_ready_blood.recorder.GENESIS_ROOT
+    let count = 0u64
+    for i in 0..events.len() {
+        let canonical = agent_ready_blood.recorder.redact_event_line(events[i])?
+        let line = agent_ready_blood.recorder.make_segment_line(chain.clone(), canonical)
+        let checked = agent_ready_blood.recorder.verify_segment_line(line, chain, count + 1u64)?
+        chain = checked.0
+        count = count + 1u64
+        out.push(line)
+        out.push("\n")
+    }
+    out
+}
