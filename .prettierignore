@@ -15,3 +15,5 @@ research/phase1-benchmark/fixtures/**/report/
 research/phase1-benchmark/fixtures/**/plan.json
 # Experimental assurance fixtures are byte-exact NDJSON golden vectors.
 experimental/blood/tests/fixtures/
+# Cross-language assurance conformance corpus is byte-exact data.
+compatibility/assurance/

@@ -45,6 +45,13 @@ experimental\blood\dist\agent-ready-blood.exe model-check --max-states 512 --max
 powershell -File experimental/blood/scripts/stress.ps1 -Events 100000
 ```
 
+## Documentation
+
+- [Quickstart](docs/quickstart.md) — zero-agent offline hello and reproduction commands.
+- [Troubleshooting](docs/troubleshooting.md) — pinned toolchain, Windows quirks, honest limits.
+- [Release qualification](RELEASE-QUALIFICATION.md) — pins, clean-room evidence, compatibility corpus, and residual risks.
+- [Assurance compatibility corpus v0](../../compatibility/assurance/v0/README.md) — byte-exact golden vectors for external implementations.
+
 ## Limitations
 
 Windows 0.x support is experimental upstream; `std.crypto.sha256` is unaudited pre-alpha and used only for content digests, not authentication. The core has no network, LLM, or host process capability; `.Fs` is used only for explicit bundle output paths. Linux/macOS are untested. See the [capability matrix](../../docs/vnext/blood/AR-B01-capability-matrix.md) and [AR-B02 evidence](../../docs/vnext/blood/AR-B02-recorder-evidence.md) for `verified`, `experimental`, `gap`, and `unsupported` entries with exact probe commands.
