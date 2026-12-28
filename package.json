@@ -59,6 +59,7 @@
     "format:check": "prettier --check .",
     "check:action-pins": "node scripts/check-action-pins.mjs",
     "check:commit-signing": "node scripts/check-commit-signing.mjs",
+    "check:blood-assurance": "node scripts/check-blood-assurance.mjs",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
