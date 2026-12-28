@@ -1,0 +1,143 @@
+namespace agent_ready_blood.recorder
+
+test "sealed demo bundle reloads independently and is deterministic" {
+    provide { std.sys.MemFs } {
+        let manifest_a = seal_demo("/bundle-a", false)?
+        let segment_a = read_bundle_text("/bundle-a", SEGMENT_PATH)?
+        let report_a = inspect_bundle("/bundle-a")
+        assert report_a == "{\"verdict\":\"ok\",\"events\":12,\"root_digest\":\"sha256:bb3de69a7fd142d47c2ce72deccae30246a2a371e09973e8f34b28b3e3ab29fc\"}"
+        let manifest_b = seal_demo("/bundle-b", false)?
+        assert manifest_b == manifest_a
+        assert read_bundle_text("/bundle-b", SEGMENT_PATH)? == segment_a
+        assert inspect_bundle("/bundle-b") == report_a
+    }
+}
+
+test "redaction removes secret canary before persistence" {
+    provide { std.sys.MemFs } {
+        let raw = demo_events()
+        let found = false
+        for i in 0..raw.len() {
+            if raw[i].contains(SECRET_CANARY) {
+                found = true
+            }
+        }
+        assert found
+        let _ = seal_demo("/bundle-red", false)?
+        let segment = read_bundle_text("/bundle-red", SEGMENT_PATH)?
+        assert !segment.contains(SECRET_CANARY)
+        let manifest = read_bundle_text("/bundle-red", MANIFEST_PATH)?
+        assert !manifest.contains(SECRET_CANARY)
+        let readme = read_bundle_text("/bundle-red", README_PATH)?
+        assert !readme.contains(SECRET_CANARY)
+    }
+}
+
+test "truncated segment tail is explicitly incomplete" {
+    provide { std.sys.MemFs } {
+        let _ = seal_demo("/bundle-trunc", false)?
+        let segment = read_bundle_text("/bundle-trunc", SEGMENT_PATH)?
+        let lines = split_segment(segment)?
+        let trunc = "${lines[0]}\n${lines[1]}\n"
+        write_bundle_text("/bundle-trunc", SEGMENT_PATH, trunc)?
+        let report = inspect_bundle("/bundle-trunc")
+        assert report.contains("\"verdict\":\"incomplete\"")
+        assert report.contains("event-count-mismatch")
+    }
+}
+
+test "tampered event digest is rejected" {
+    provide { std.sys.MemFs } {
+        let _ = seal_demo("/bundle-tamper", false)?
+        let segment = read_bundle_text("/bundle-tamper", SEGMENT_PATH)?
+        let lines = split_segment(segment)?
+        let parts = lines[0].split(" ")
+        let bad = "sha256:0000000000000000000000000000000000000000000000000000000000000000 ${parts[1]} ${parts[2]}"
+        write_bundle_text("/bundle-tamper", SEGMENT_PATH, "$bad\n${lines[1]}\n${lines[2]}\n${lines[3]}\n${lines[4]}\n${lines[5]}\n${lines[6]}\n${lines[7]}\n${lines[8]}\n${lines[9]}\n${lines[10]}\n${lines[11]}\n")?
+        let report = inspect_bundle("/bundle-tamper")
+        assert report.contains("\"verdict\":\"invalid\"")
+        assert report.contains("event-digest-mismatch")
+    }
+}
+
+test "chain break is rejected at first divergent line" {
+    provide { std.sys.MemFs } {
+        let _ = seal_demo("/bundle-chain", false)?
+        let segment = read_bundle_text("/bundle-chain", SEGMENT_PATH)?
+        let lines = split_segment(segment)?
+        let parts = lines[1].split(" ")
+        let fake_chain = chain_digest(GENESIS_ROOT, parts[0].clone())
+        let bad = "${parts[0]} $fake_chain ${parts[2]}\n"
+        write_bundle_text("/bundle-chain", SEGMENT_PATH, "${lines[0]}\n$bad\n${lines[2]}\n${lines[3]}\n${lines[4]}\n${lines[5]}\n${lines[6]}\n${lines[7]}\n${lines[8]}\n${lines[9]}\n${lines[10]}\n${lines[11]}\n")?
+        let report = inspect_bundle("/bundle-chain")
+        assert report.contains("\"verdict\":\"invalid\"")
+        assert report.contains("chain-mismatch")
+    }
+}
+
+test "missing blob is incomplete, never passing" {
+    provide { std.sys.MemFs } {
+        let _ = seal_demo("/bundle-blob", false)?
+        std.sys.Fs.remove("/bundle-blob/blobs/sha256/8d3b2478ac349fcc390e8d38bf3778ec4fbc998679d0f3cfb890623064912a41")?
+        let report = inspect_bundle("/bundle-blob")
+        assert report == r#"{"verdict":"incomplete","reason":"missing-blob"}"#
+    }
+}
+
+test "missing manifest is incomplete after interrupted finalize" {
+    provide { std.sys.MemFs } {
+        let _ = seal_demo("/bundle-noman", false)?
+        std.sys.Fs.remove("/bundle-noman/manifest.json")?
+        assert inspect_bundle("/bundle-noman") == r#"{"verdict":"incomplete","reason":"manifest-missing"}"#
+    }
+}
+
+test "gap demo records incomplete status and inconclusive check" {
+    provide { std.sys.MemFs } {
+        let manifest = seal_demo("/bundle-gap", true)?
+        assert manifest.contains("\"status\":\"incomplete\"")
+        let segment = read_bundle_text("/bundle-gap", SEGMENT_PATH)?
+        assert segment.contains("\"capture.gap\"")
+        assert segment.contains("\"INCONCLUSIVE\"")
+        assert inspect_bundle("/bundle-gap").starts_with("{\"verdict\":\"ok\"")
+    }
+}
+
+test "path traversal and unsafe roots are refused" {
+    assert try {
+        let _ = safe_bundle_path("../etc/passwd")?
+        false
+    } catch {
+        agent_ready_blood.recorder.RecorderError { reason } => reason == "unsafe-bundle-path"
+    }
+    assert try {
+        let _ = join_bundle_path("../escape/root", MANIFEST_PATH)?
+        false
+    } catch {
+        agent_ready_blood.recorder.RecorderError { reason } => reason == "unsafe-root"
+    }
+    assert try {
+        let _ = safe_bundle_path("blobs/sha256/../../evil")?
+        false
+    } catch {
+        agent_ready_blood.recorder.RecorderError { reason } => reason == "unsafe-bundle-path"
+    }
+}
+
+test "segment line limits and duplicate sequence detection" {
+    assert try {
+        let _ = verify_segment_line("", GENESIS_ROOT, 1u64)?
+        false
+    } catch {
+        agent_ready_blood.recorder.RecorderError { reason } => reason == "line-bounds"
+    }
+    provide { std.sys.MemFs } {
+        let _ = seal_demo("/bundle-dup", false)?
+        let segment = read_bundle_text("/bundle-dup", SEGMENT_PATH)?
+        let lines = split_segment(segment)?
+        let dup = "${lines[0]}\n${lines[0]}\n${lines[2]}\n${lines[3]}\n${lines[4]}\n${lines[5]}\n${lines[6]}\n${lines[7]}\n${lines[8]}\n${lines[9]}\n${lines[10]}\n${lines[11]}\n"
+        write_bundle_text("/bundle-dup", SEGMENT_PATH, dup)?
+        let report = inspect_bundle("/bundle-dup")
+        assert report.contains("chain-mismatch") || report.contains("sequence-mismatch")
+    }
+}

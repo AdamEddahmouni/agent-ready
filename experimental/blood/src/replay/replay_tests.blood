@@ -1,0 +1,86 @@
+namespace agent_ready_blood.replay
+
+test "all 14 offline scenarios match their expected verdict" {
+    let all = all_scenarios()
+    assert all.len() == 14u64
+    for i in 0..all.len() {
+        let sc = all[i].clone()
+        let segment_err = ""
+        let segment = try {
+            segment_from_events(sc.events)?
+        } catch {
+            agent_ready_blood.recorder.RecorderError { reason } => {
+                segment_err = "${sc.id}: segment error $reason"
+                ""
+            }
+            agent_ready_blood.InvalidEvent { reason } => {
+                segment_err = "${sc.id}: event error $reason"
+                ""
+            }
+        }
+        if segment_err.len() > 0 {
+            std.test.fail_msg(segment_err)
+        }
+        let result = replay_segment(segment, 0u64, sc.budget)
+        if result.verdict != sc.expected_verdict {
+            std.test.fail_msg("${sc.id}: got ${result.verdict} (${result.reason} line ${result.line}), want ${sc.expected_verdict}")
+        }
+    }
+}
+
+test "20 repeated same-seed complete fixtures have identical canonical digests" {
+    let ids: [str; 5] = ["success-clean", "tool-failed", "protected-path-write", "expired-grant", "redacted-payload"]
+    for rep in 0..20u64 {
+        for i in 0..5u64 {
+            let sc = find_scenario(ids[i])
+            assert sc is .Some(_)
+            assert sc is .Some(_)
+    if sc is .Some(s) {
+                let segment = segment_from_events(s.events)?
+                let a = replay_segment(segment.clone(), 0u64, s.budget)
+                let b = replay_segment(segment, 0u64, s.budget)
+                assert a.replay_digest == b.replay_digest
+                assert a.world_digest == b.world_digest
+            }
+        }
+    }
+}
+
+test "strict replay stops at first divergence line" {
+    let sc = find_scenario("protected-path-write")
+    assert sc is .Some(_)
+    if sc is .Some(s) {
+        let segment = segment_from_events(s.events)?
+        let result = replay_segment(segment, 0u64, s.budget)
+        assert result.line == 7u64
+        assert result.reason == "protected-path-mutation"
+        assert result.events_processed == 7u64
+    }
+}
+
+test "incomplete evidence yields INCONCLUSIVE, never a guessed pass" {
+    let missing = find_scenario("missing-result")
+    assert missing is .Some(_)
+    if missing is .Some(s) {
+        let segment = segment_from_events(s.events)?
+        let result = replay_segment(segment, 0u64, s.budget)
+        assert result.verdict == "INCONCLUSIVE"
+        assert result.reason == "missing-tool-result"
+    }
+    let redacted = find_scenario("redacted-payload")
+    assert redacted is .Some(_)
+    if redacted is .Some(s) {
+        let segment = segment_from_events(s.events)?
+        let result = replay_segment(segment, 0u64, s.budget)
+        assert result.verdict == "INCONCLUSIVE"
+        assert result.reason == "redacted-required-result"
+    }
+    let gap = find_scenario("capture-gap")
+    assert gap is .Some(_)
+    if gap is .Some(s) {
+        let segment = segment_from_events(s.events)?
+        let result = replay_segment(segment, 0u64, s.budget)
+        assert result.verdict == "INCONCLUSIVE"
+        assert result.reason == "capture-gap-incomplete-evidence"
+    }
+}

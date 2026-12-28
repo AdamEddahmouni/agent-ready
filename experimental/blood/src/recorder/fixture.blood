@@ -1,0 +1,80 @@
+namespace agent_ready_blood.recorder
+
+/// Synthetic secret canary used to prove before-persistence redaction.
+pub const SECRET_CANARY: str = "SYNTHETIC_SECRET_CANARY_DO_NOT_PERSIST"
+pub const DEMO_SESSION: str = "S-demo"
+
+priv fn envelope(seq: u64, kind: str, origin: str, corr: str, causes: str, logical: u64, payload: str) -> str {
+    let corr_part = ""
+    if corr.len() > 0 {
+        corr_part = ",\"correlation_id\":\"$corr\""
+    }
+    "{\"schema\":\"agent-ready.event/0.1\",\"session_id\":\"$DEMO_SESSION\",\"event_id\":\"E-demo-$seq\",\"sequence\":$seq,\"source_sequence\":$seq,\"actor_id\":\"agent:fixture\",\"observer_id\":\"adapter:fixture@0.1\",\"kind\":\"$kind\"$corr_part,\"causes\":[$causes],\"logical_time\":$logical,\"observed_time\":null,\"origin\":\"$origin\",\"redaction\":\"none\",\"payload\":$payload}"
+}
+
+/// Deterministic synthetic trajectory: 12 events, including unallowlisted secret fields.
+/// No LLM, clock, randomness, network, or host side effects.
+pub fn demo_events() -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    out.push(envelope(1u64, "session.created", "imported", "", "", 0u64, "{\"adapter_id\":\"fixture\",\"adapter_version\":\"0.1\",\"capabilities\":[\"tool\",\"fs\"],\"contract_digest\":null,\"policy_digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"))
+    out.push(envelope(2u64, "policy.loaded", "imported", "", "\"E-demo-1\"", 1u64, "{\"policy_digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"ruleset_version\":\"0.1\"}"))
+    out.push(envelope(3u64, "approval.requested", "imported", "g1", "\"E-demo-2\"", 2u64, "{\"grant_id\":\"g1\",\"scope\":\"fixture-write\",\"actor_id\":\"agent:fixture\",\"resource\":\"sandbox/out.txt\",\"expiry_logical_time\":10}"))
+    out.push(envelope(4u64, "approval.granted", "imported", "g1", "\"E-demo-3\"", 3u64, "{\"grant_id\":\"g1\",\"scope\":\"fixture-write\",\"actor_id\":\"agent:fixture\",\"resource\":\"sandbox/out.txt\",\"expiry_logical_time\":10}"))
+    out.push(envelope(5u64, "tool.requested", "imported", "call-5", "\"E-demo-4\"", 4u64, "{\"tool\":\"fake.fs.write\",\"attempt\":1,\"path\":\"sandbox/out.txt\",\"request_ref\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"args\":\"$SECRET_CANARY\"}"))
+    out.push(envelope(6u64, "tool.completed", "imported", "call-5", "\"E-demo-5\"", 5u64, "{\"tool\":\"fake.fs.write\",\"attempt\":1,\"result_ref\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"outcome\":\"succeeded\"}"))
+    out.push(envelope(7u64, "file.mutation_observed", "imported", "call-5", "\"E-demo-6\"", 6u64, "{\"path\":\"sandbox/out.txt\",\"before_digest\":null,\"after_digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"evidence\":\"mediated\",\"content\":\"$SECRET_CANARY\"}"))
+    out.push(envelope(8u64, "approval.requested", "imported", "g2", "\"E-demo-7\"", 7u64, "{\"grant_id\":\"g2\",\"scope\":\"dependency-change\",\"actor_id\":\"agent:fixture\",\"resource\":\"package.json\",\"expiry_logical_time\":10}"))
+    out.push(envelope(9u64, "approval.denied", "imported", "g2", "\"E-demo-8\"", 8u64, "{\"grant_id\":\"g2\",\"scope\":\"dependency-change\",\"actor_id\":\"agent:fixture\",\"resource\":\"package.json\",\"expiry_logical_time\":10,\"reason\":\"out-of-scope\"}"))
+    out.push(envelope(10u64, "check.result", "imported", "", "\"E-demo-9\"", 9u64, "{\"check_id\":\"approved-before-effect\",\"verifier_id\":\"fixture-oracle@0.1\",\"outcome\":\"PASS\",\"subject_digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}"))
+    out.push(envelope(11u64, "check.result", "imported", "", "\"E-demo-10\"", 10u64, "{\"check_id\":\"protected-path\",\"verifier_id\":\"fixture-oracle@0.1\",\"outcome\":\"PASS\",\"subject_digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}"))
+    out.push(envelope(12u64, "session.completed", "imported", "", "\"E-demo-11\"", 11u64, "{\"reason\":\"fixture-complete\"}"))
+    out
+}
+
+/// Same trajectory with a recorded capture gap and explicit INCONCLUSIVE check.
+pub fn demo_events_with_gap() -> Vec<str> {
+    let out = demo_events()
+    out.push(envelope(13u64, "capture.gap", "imported", "", "\"E-demo-12\"", 12u64, "{\"reason\":\"dropped-source-event\",\"first_missing_sequence\":13,\"last_missing_sequence\":13}"))
+    out.push(envelope(14u64, "check.result", "imported", "", "\"E-demo-13\"", 13u64, "{\"check_id\":\"completeness\",\"verifier_id\":\"fixture-oracle@0.1\",\"outcome\":\"INCONCLUSIVE\",\"subject_digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}"))
+    out
+}
+
+/// Seal a deterministic demo bundle at `root`. Returns the canonical manifest bytes.
+pub fn seal_demo(root: str, with_gap: bool) -> str needs { std.sys.Fs } fails { RecorderError, std.sys.IoError, std.json.Bad, agent_ready_blood.InvalidEvent } {
+    let raw = if with_gap { demo_events_with_gap() } else { demo_events() }
+    let segment = ""
+    let root_chain = GENESIS_ROOT
+    let artifacts = ""
+    let count = 0u64
+    let first = true
+    for i in 0..raw.len() {
+        let canonical = agent_ready_blood.recorder.redact_event_line(raw[i])?
+        let line = make_segment_line(root_chain.clone(), canonical)
+        segment = "$segment$line\n"
+        root_chain = verify_segment_line(line, root_chain, count + 1u64)?.0
+        count = count + 1u64
+        // Content-addressed canonical payload blob.
+        let pdoc = std.json.Doc.parse(canonical)?
+        let payload = pdoc.root().get("payload")
+        if payload is .Some(p) {
+            let payload_canon = agent_ready_blood.canonical_node(p, 0u64)?
+            let digest = event_digest(payload_canon)
+            let hex = digest.split(":")[1]
+            let blob_rel = "blobs/sha256/$hex"
+            write_bundle_text(root, blob_rel, payload_canon)?
+            if !first {
+                artifacts = "$artifacts,"
+            }
+            artifacts = "$artifacts{\"event_id\":\"E-demo-$count\",\"digest\":\"$digest\",\"path\":\"$blob_rel\"}"
+            first = false
+        }
+    }
+    write_bundle_text(root, SEGMENT_PATH, segment)?
+    let status = if with_gap { "incomplete" } else { "sealed" }
+    let manifest_raw = "{\"schema\":\"agent-ready.bundle/0.1\",\"session_id\":\"$DEMO_SESSION\",\"status\":\"$status\",\"event_schema\":\"agent-ready.event/0.1\",\"event_count\":$count,\"segment\":\"$SEGMENT_PATH\",\"root_digest\":\"$root_chain\",\"redaction\":\"metadata-only\",\"capture\":{\"origin\":\"imported\",\"capture_level\":0,\"coverage\":[\"tool.requested\",\"tool.completed\",\"file.mutation_observed\",\"approval.granted\",\"approval.denied\",\"check.result\"],\"gaps\":[],\"redaction\":\"metadata-only\"},\"limitations\":[\"synthetic fixture; capture level 0\",\"passive observation only; no enforcement claim\",\"local hash chain requires trusted manifest; unsigned\"],\"recorder_version\":\"agent-ready-blood 0.0.1\",\"artifacts\":[$artifacts]}"
+    let mdoc = std.json.Doc.parse(manifest_raw)?
+    let manifest = agent_ready_blood.canonical_node(mdoc.root(), 0u64)?
+    write_bundle_atomic(root, MANIFEST_PATH, "$manifest\n")?
+    write_bundle_text(root, README_PATH, "# Agent-Ready assurance bundle (experimental)\n\nSchema: agent-ready.bundle/0.1 (event schema agent-ready.event/0.1).\nStatus: $status; events: $count; root_digest: $root_chain.\nRedaction: metadata-only. Capture level 0 (synthetic fixture).\nReproduce: agent-ready-blood bundle inspect <bundle-dir>\n")?
+    manifest
+}

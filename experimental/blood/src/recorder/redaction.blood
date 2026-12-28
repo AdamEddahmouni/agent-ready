@@ -1,0 +1,148 @@
+namespace agent_ready_blood.recorder
+
+// Metadata-first redaction: only these payload fields survive before persistence.
+// Free-text args, env values, raw file contents, and unknown keys are dropped.
+pub const ALLOWED_PAYLOAD_KEYS: [str; 28] = [
+    "actor_id",
+    "adapter_id",
+    "adapter_version",
+    "after_digest",
+    "attempt",
+    "before_digest",
+    "capabilities",
+    "capability_change",
+    "check_id",
+    "contract_digest",
+    "evidence",
+    "expiry_logical_time",
+    "first_missing_sequence",
+    "grant_id",
+    "kind",
+    "last_missing_sequence",
+    "outcome",
+    "path",
+    "policy_digest",
+    "reason",
+    "request_ref",
+    "resource",
+    "result_ref",
+    "ruleset_version",
+    "scope",
+    "subject_digest",
+    "tool",
+    "verifier_id",
+]
+
+pub const ENVELOPE_KEYS: [str; 15] = [
+    "actor_id",
+    "causes",
+    "correlation_id",
+    "event_id",
+    "kind",
+    "logical_time",
+    "observed_time",
+    "observer_id",
+    "origin",
+    "payload",
+    "redaction",
+    "schema",
+    "sequence",
+    "session_id",
+    "source_sequence",
+]
+
+priv fn allowed_key(key: str) -> bool {
+    for i in 0..28 {
+        if ALLOWED_PAYLOAD_KEYS[i] == key {
+            return true
+        }
+    }
+    false
+}
+
+pub fn filtered_payload(payload: std.json.DocNode) -> str fails { agent_ready_blood.InvalidEvent } {
+    let pairs: Vec<(str, str)> = Vec.new()
+    let it = payload.fields()
+    loop {
+        let next = it.next(payload)
+        if next is .Some(field) {
+            let key = field.key_str()
+            if allowed_key(key) {
+                pairs.push((key, agent_ready_blood.canonical_node(field.value, 1u64)?))
+            }
+            continue
+        }
+        break
+    }
+    for i in 0..pairs.len() {
+        let best = i
+        for j in (i + 1u64)..pairs.len() {
+            if pairs[j].0 < pairs[best].0 {
+                best = j
+            }
+        }
+        if best != i {
+            let tmp = pairs[i].clone()
+            pairs[i] = pairs[best].clone()
+            pairs[best] = tmp
+        }
+    }
+    let acc = "{"
+    for i in 0..pairs.len() {
+        if i > 0 {
+            acc.push(",")
+        }
+        acc.push(std.json.encode(pairs[i].0))
+        acc.push(":")
+        acc.push(pairs[i].1)
+    }
+    acc.push("}")
+    acc
+}
+
+/// Validate one normalized event line and return canonical bytes with
+/// metadata-only redaction applied before persistence.
+pub fn redact_event_line(line: str) -> str fails { agent_ready_blood.InvalidEvent } {
+    if line.len() == 0 || line.len() > agent_ready_blood.MAX_EVENT_BYTES {
+        fail agent_ready_blood.InvalidEvent { reason: "line-bounds" }
+    }
+    if line.contains("\n") || line.contains("\r") {
+        fail agent_ready_blood.InvalidEvent { reason: "embedded-newline" }
+    }
+    let bytes = std.bytes.of_str(line)
+    let doc = std.json.Doc.parse_bytes(bytes.view_of()) catch {
+        std.json.Bad { .. } => fail agent_ready_blood.InvalidEvent { reason: "json-parse" }
+    }
+    let root = doc.root()
+    let _ = agent_ready_blood.validate_envelope(root)?
+    let payload = root.get("payload")
+    if payload is .None {
+        fail agent_ready_blood.InvalidEvent { reason: "missing-field" }
+    }
+    let acc = "{"
+    let first = true
+    for i in 0..15 {
+        let key = ENVELOPE_KEYS[i]
+        let node = root.get(key)
+        if node is .None {
+            continue
+        }
+        if !first {
+            acc.push(",")
+        }
+        acc.push(std.json.encode(key))
+        acc.push(":")
+        if key == "payload" {
+            if node is .Some(payload_node) {
+                acc.push(filtered_payload(payload_node)?)
+            }
+        } else if key == "redaction" {
+            acc.push("\"metadata-only\"")
+        } else if node is .Some(value_node) {
+            acc.push(agent_ready_blood.canonical_node(value_node, 0u64)?)
+        }
+        first = false
+    }
+    acc.push("}")
+    acc
+}

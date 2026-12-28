@@ -4,13 +4,13 @@ Experimental, offline, local-first native implementation of the [Agent-Ready Blo
 
 **Not part of the frozen v1 package.** No changes to `src/`, `schemas/v1/`, `package.json`, `action.yml`, or existing golden fixtures.
 
-## Status (AR-B01 qualified)
+## Status (AR-B02 + AR-B03 + AR-B04 implemented)
 
-- Native `agent-ready-blood` binary, `caps: [.Stdio, .Env]`, pinned to Blood `0.0.26` and `verify` via `package.lock`.
-- Implemented commands: `doctor`, `probe`, `normalize` (NDJSON stdin → canonical `<digest> <canonical-json>` lines).
-- Canonical event codec for `agent-ready.event/0.1` (see [`specs/event-0.1.schema.json`](specs/event-0.1.schema.json) and [specification](../../docs/vnext/blood/specs/event-0.1.md)).
-- Seeded property tests, `std.sys.MemFs`/fixed clock/`Tasks.Deterministic` probes, and `pkg/verify` finite session-lifecycle model with planted-transition detection.
-- Evidence: [AR-B01 capability matrix](../../docs/vnext/blood/AR-B01-capability-matrix.md).
+- Native `agent-ready-blood` binary, `caps: [.Stdio, .Env, .Fs]` per [ADR-0057](../../docs/decisions/0057-recorder-storage-capability-and-privacy-boundary.md), pinned to Blood `0.0.26` and `verify` via `package.lock`.
+- Implemented commands: `doctor`, `probe`, `normalize`, `record demo`, `session list|show|events`, `bundle inspect`, `simulate`, `replay`, `verify`, `receipt verify`.
+- Canonical `agent-ready.event/0.1` codec, `agent-ready.bundle/0.1` hash-linked journal + CAS payload store with before-persistence metadata-only redaction, and pure strict replay reducer with 14 offline scenario fixtures.
+- 36 native tests including seeded canonicalization properties, `std.sys.MemFs`/fixed clock/`Tasks.Deterministic` probes, `pkg/verify` finite session-lifecycle model, recorder fault/recovery matrix, replay verdict/determinism checks, and capture-gated assertion/receipt recomputation.
+- Evidence: [AR-B01 capability matrix](../../docs/vnext/blood/AR-B01-capability-matrix.md), [AR-B02 recorder evidence](../../docs/vnext/blood/AR-B02-recorder-evidence.md), [AR-B03 replay evidence](../../docs/vnext/blood/AR-B03-replay-evidence.md), [AR-B04 verification evidence](../../docs/vnext/blood/AR-B04-verification-evidence.md).
 
 ## Build (Windows x86-64, pinned toolchain)
 
@@ -23,8 +23,24 @@ The script dot-sources the workspace-local `env.ps1` (`C:\Users\adame\Desktop\bl
 ```powershell
 # Deterministic normalization demo
 cmd /c 'experimental\blood\dist\agent-ready-blood.exe normalize < experimental\blood\tests\fixtures\canonical-input.ndjson'
+
+# Record and independently inspect a synthetic sealed bundle
+experimental\blood\dist\agent-ready-blood.exe record demo --output <bundle-dir>
+experimental\blood\dist\agent-ready-blood.exe bundle inspect <bundle-dir>
+
+# Strict replay and pure offline scenario simulation
+experimental\blood\dist\agent-ready-blood.exe replay <bundle-dir>
+experimental\blood\dist\agent-ready-blood.exe simulate --list
+experimental\blood\dist\agent-ready-blood.exe simulate success-clean
+
+# Capture-gated verification and unsigned receipt recomputation
+experimental\blood\dist\agent-ready-blood.exe verify <bundle-dir> --receipt-out receipt.json
+experimental\blood\dist\agent-ready-blood.exe receipt verify receipt.json --bundle <bundle-dir>
+
+# 100k-event bounded streaming stress
+powershell -File experimental/blood/scripts/stress.ps1 -Events 100000
 ```
 
 ## Limitations
 
-Windows 0.x support is experimental upstream; `std.crypto.sha256` is unaudited pre-alpha and used only for content digests, not authentication. The core has no network, LLM, host process, or host filesystem capability. Linux/macOS are untested. See the [capability matrix](../../docs/vnext/blood/AR-B01-capability-matrix.md) for `verified`, `experimental`, `gap`, and `unsupported` entries with exact probe commands.
+Windows 0.x support is experimental upstream; `std.crypto.sha256` is unaudited pre-alpha and used only for content digests, not authentication. The core has no network, LLM, or host process capability; `.Fs` is used only for explicit bundle output paths. Linux/macOS are untested. See the [capability matrix](../../docs/vnext/blood/AR-B01-capability-matrix.md) and [AR-B02 evidence](../../docs/vnext/blood/AR-B02-recorder-evidence.md) for `verified`, `experimental`, `gap`, and `unsupported` entries with exact probe commands.

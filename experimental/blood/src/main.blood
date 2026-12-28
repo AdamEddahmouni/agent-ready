@@ -1,19 +1,20 @@
 namespace agent_ready_blood
 
-pub const MAX_STREAM_LINES: u64 = 10000u64
+// Bounded by the 64 MiB stdin byte cap; line count bound prevents degenerate empty lines.
+pub const MAX_STREAM_LINES: u64 = 200000u64
 
 pub fn doctor() -> str {
-    r#"{"name":"agent-ready-blood","status":"experimental","toolchain":"blood 0.0.26 (#2be6ca2d)","std_store":"std-store-0.0.26-99ce75448415","package_capabilities":[".Stdio",".Env"],"offline_core":true,"network":false,"model":false,"crypto_status":"unaudited-pre-alpha-digest-only","event_schema":"agent-ready.event/0.1"}"#
+    r#"{"name":"agent-ready-blood","status":"experimental","toolchain":"blood 0.0.26 (#2be6ca2d)","std_store":"std-store-0.0.26-99ce75448415","package_capabilities":[".Stdio",".Env",".Fs"],"offline_core":true,"network":false,"model":false,"crypto_status":"unaudited-pre-alpha-digest-only","event_schema":"agent-ready.event/0.1","bundle_schema":"agent-ready.bundle/0.1"}"#
 }
 
-pub fn normalized_lines(text: str) -> Vec<str> fails { InvalidEvent } {
+priv fn normalized_lines(text: str) -> Vec<str> fails { InvalidEvent } {
     let lines = text.split("\n")
     if lines.len() > MAX_STREAM_LINES + 1u64 {
         fail InvalidEvent { reason: "too-many-lines" }
     }
     let out: Vec<str> = Vec.new()
     for i in 0..lines.len() {
-        let line = lines[i]
+        let line = lines[i].trim()
         if line.len() == 0 {
             continue
         }
@@ -22,10 +23,57 @@ pub fn normalized_lines(text: str) -> Vec<str> fails { InvalidEvent } {
     out
 }
 
-pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+priv fn flag_value(args: Vec<str>, flag: str) -> str {
+    let result = ""
+    for i in 0..args.len() {
+        if args[i] == flag && i + 1u64 < args.len() {
+            result = args[i + 1u64].clone()
+        }
+    }
+    result
+}
+
+priv fn has_flag(args: Vec<str>, flag: str) -> bool {
+    for i in 0..args.len() {
+        if args[i] == flag {
+            return true
+        }
+    }
+    false
+}
+
+priv fn parse_budget(s: str) -> u64 {
+    let value = 0u64
+    if s.len() == 0u64 || s.len() > 12u64 {
+        return 10000u64
+    }
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c < 48 || c > 57 {
+            return 10000u64
+        }
+        value = value * 10u64 + (c.to_u64() - 48u64)
+    }
+    value
+}
+
+priv fn write_text_file(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let normalized = path.replace("\\", "/")
+    let parts = normalized.split("/")
+    let dir = parts[0]
+    for i in 1..(parts.len() - 1u64) {
+        dir = "$dir/${parts[i]}"
+    }
+    std.sys.Fs.make_dir_all(dir)?
+    let bytes = std.bytes.of_str(text)
+    std.sys.Fs.write(path, bytes)?
+}
+
+/// CLI exit contract: 0 ok, 1 invalid, 2 usage/output error, 3 incomplete, 10 I/O error.
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
     let args = std.os.args()
     if args.len() < 1 {
-        std.sys.Stdio.eprintln("usage: agent-ready-blood <doctor|normalize>")
+        std.sys.Stdio.eprintln("usage: agent-ready-blood <doctor|probe|normalize|record|session|bundle>")
         return 2u8
     }
     // Blood's std.os.args() starts at the first user argument, not argv0.
@@ -42,7 +90,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError
         let input = std.sys.Stdio.read_all_bytes(67108864u64) catch {
             std.sys.IoError { .. } => {
                 std.sys.Stdio.eprintln("normalize: failed to read stdin")
-                return 1u8
+                return 10u8
             }
         }
         let text = std.bytes.to_str(input.view_of()) catch {
@@ -51,16 +99,345 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError
                 return 1u8
             }
         }
-        let out = normalized_lines(text) catch {
+        let lines = text.split("\n")
+        if lines.len() > MAX_STREAM_LINES + 1u64 {
+            std.sys.Stdio.eprintln("normalize: too many lines")
+            return 1u8
+        }
+        let buf = ""
+        let buffered = 0u64
+        for i in 0..lines.len() {
+            let line = lines[i].trim()
+            if line.len() == 0 {
+                continue
+            }
+            let canonical = normalize_event_line(line) catch {
+                agent_ready_blood.InvalidEvent { reason } => {
+                    std.sys.Stdio.eprintln("normalize: invalid event: $reason")
+                    return 1u8
+                }
+            }
+            buf.push(canonical)
+            buf.push("\n")
+            buffered = buffered + 1u64
+            if buffered >= 256u64 {
+                std.sys.Stdio.write_out(buf)?
+                buf = ""
+                buffered = 0u64
+            }
+        }
+        if buffered > 0u64 {
+            std.sys.Stdio.write_out(buf)?
+        }
+        return 0u8
+    }
+    if command == "record" {
+        if args.len() < 2 || args[1] != "demo" {
+            std.sys.Stdio.eprintln("usage: agent-ready-blood record demo --output <dir> [--gap] [--force]")
+            return 2u8
+        }
+        let output = flag_value(args, "--output")
+        if output.len() == 0 {
+            std.sys.Stdio.eprintln("record demo: --output is required")
+            return 2u8
+        }
+        let exists = std.sys.Fs.exists("$output/manifest.json") catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("record demo: cannot inspect output path")
+                return 10u8
+            }
+        }
+        if exists && !has_flag(args, "--force") {
+            std.sys.Stdio.eprintln("record demo: bundle already exists; pass --force to overwrite")
+            return 2u8
+        }
+        let with_gap = has_flag(args, "--gap")
+        let manifest = agent_ready_blood.recorder.seal_demo(output, with_gap) catch {
+            agent_ready_blood.recorder.RecorderError { reason } => {
+                std.sys.Stdio.eprintln("record demo: $reason")
+                return 2u8
+            }
             agent_ready_blood.InvalidEvent { reason } => {
-                std.sys.Stdio.eprintln("normalize: invalid event: $reason")
+                std.sys.Stdio.eprintln("record demo: invalid event: $reason")
+                return 1u8
+            }
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("record demo: I/O failure")
+                return 10u8
+            }
+            std.json.Bad { .. } => {
+                std.sys.Stdio.eprintln("record demo: invalid JSON")
                 return 1u8
             }
         }
-        for i in 0..out.len() {
-            std.sys.Stdio.write_out("${out[i]}\n")?
-        }
+        std.sys.Stdio.write_out("$manifest\n")?
         return 0u8
+    }
+    if command == "bundle" {
+        if args.len() < 3 || args[1] != "inspect" {
+            std.sys.Stdio.eprintln("usage: agent-ready-blood bundle inspect <dir>")
+            return 2u8
+        }
+        let report = agent_ready_blood.recorder.inspect_bundle(args[2])
+        std.sys.Stdio.write_out("$report\n")?
+        if report.contains("\"verdict\":\"ok\"") {
+            return 0u8
+        }
+        if report.contains("\"verdict\":\"incomplete\"") {
+            return 3u8
+        }
+        return 1u8
+    }
+    if command == "simulate" {
+        if has_flag(args, "--list") {
+            let all = agent_ready_blood.replay.all_scenarios()
+            for i in 0..all.len() {
+                std.sys.Stdio.write_out("{\"id\":\"${all[i].id}\",\"expected_verdict\":\"${all[i].expected_verdict}\"}\n")?
+            }
+            return 0u8
+        }
+        if args.len() < 2 {
+            std.sys.Stdio.eprintln("usage: agent-ready-blood simulate <scenario-id> | --list")
+            return 2u8
+        }
+        let result = agent_ready_blood.replay.run_scenario(args[1])
+        if result is .Some(r) {
+            let expected = agent_ready_blood.replay.find_scenario(args[1].clone())
+            let exp = ""
+            if expected is .Some(s) {
+                exp = s.expected_verdict
+            }
+            std.sys.Stdio.write_out("{\"scenario\":\"${args[1]}\",\"expected_verdict\":\"$exp\",\"result\":${agent_ready_blood.replay.replay_json(r)}}\n")?
+            if r.verdict == exp {
+                return 0u8
+            }
+            return 1u8
+        }
+        std.sys.Stdio.eprintln("simulate: unknown scenario")
+        return 2u8
+    }
+    if command == "verify" {
+        if args.len() < 2 {
+            std.sys.Stdio.eprintln("usage: agent-ready-blood verify <bundle-dir> [--receipt-out <file>] [--candidate <digest>] [--policy <digest>] [--budget <n>]")
+            return 2u8
+        }
+        let dir = args[1]
+        let manifest = agent_ready_blood.recorder.read_bundle_text(dir, agent_ready_blood.recorder.MANIFEST_PATH) catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("verify: manifest missing")
+                return 10u8
+            }
+            std.Malformed { .. } => {
+                std.sys.Stdio.eprintln("verify: manifest not UTF-8")
+                return 1u8
+            }
+            agent_ready_blood.recorder.RecorderError { reason } => {
+                std.sys.Stdio.eprintln("verify: $reason")
+                return 2u8
+            }
+        }
+        let segment = agent_ready_blood.recorder.read_bundle_text(dir, agent_ready_blood.recorder.SEGMENT_PATH) catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("verify: segment missing")
+                return 10u8
+            }
+            std.Malformed { .. } => {
+                std.sys.Stdio.eprintln("verify: segment not UTF-8")
+                return 1u8
+            }
+            agent_ready_blood.recorder.RecorderError { reason } => {
+                std.sys.Stdio.eprintln("verify: $reason")
+                return 2u8
+            }
+        }
+        let candidate = flag_value(args, "--candidate")
+        if candidate.len() == 0 {
+            candidate = "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+        let policy = flag_value(args, "--policy")
+        if policy.len() == 0 {
+            policy = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+        let verifier_digest = "sha256:${agent_ready_blood.sha256_hex(agent_ready_blood.verify.VERIFIER_ID)}"
+        let budget_str = flag_value(args, "--budget")
+        let budget = parse_budget(budget_str)
+        let result = agent_ready_blood.verify.evaluate_profile(segment, manifest, candidate, policy, verifier_digest, budget)
+        std.sys.Stdio.write_out("{\"verdict\":\"${result.verdict}\",\"checks\":${result.checks_json},\"outcomes_digest\":\"${result.outcomes_digest}\",\"session_digest\":\"${result.session_digest}\",\"profile_digest\":\"${result.profile_digest}\"}\n")?
+        std.sys.Stdio.eprintln("verify: ${result.verdict} (outcomes ${result.outcomes_digest})")
+        let receipt_out = flag_value(args, "--receipt-out")
+        if receipt_out.len() > 0 {
+            let receipt = agent_ready_blood.verify.build_receipt(result, "sha256:0000000000000000000000000000000000000000000000000000000000000000", candidate, policy, verifier_digest, manifest) catch {
+                agent_ready_blood.InvalidEvent { reason } => {
+                    std.sys.Stdio.eprintln("verify: receipt build failed: $reason")
+                    return 1u8
+                }
+            }
+            write_text_file(receipt_out, "$receipt\n")?
+        }
+        if result.verdict == "PASS" {
+            return 0u8
+        }
+        if result.verdict == "INCONCLUSIVE" || result.verdict == "SKIPPED" {
+            return 3u8
+        }
+        return 1u8
+    }
+    if command == "receipt" {
+        if args.len() < 3 || args[1] != "verify" {
+            std.sys.Stdio.eprintln("usage: agent-ready-blood receipt verify <receipt-file> --bundle <dir> [--candidate <digest>] [--policy <digest>] [--budget <n>]")
+            return 2u8
+        }
+        let receipt_file = args[2]
+        let bundle = flag_value(args, "--bundle")
+        if bundle.len() == 0 {
+            std.sys.Stdio.eprintln("receipt verify: --bundle is required")
+            return 2u8
+        }
+        let receipt = std.sys.Fs.read_text(receipt_file) catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("receipt verify: receipt unreadable")
+                return 10u8
+            }
+            std.Malformed { .. } => {
+                std.sys.Stdio.eprintln("receipt verify: receipt not UTF-8")
+                return 1u8
+            }
+        }
+        let manifest = agent_ready_blood.recorder.read_bundle_text(bundle, agent_ready_blood.recorder.MANIFEST_PATH) catch {
+            std.sys.IoError { .. } => return 10u8,
+            std.Malformed { .. } => return 1u8,
+            agent_ready_blood.recorder.RecorderError { .. } => return 2u8,
+        }
+        let segment = agent_ready_blood.recorder.read_bundle_text(bundle, agent_ready_blood.recorder.SEGMENT_PATH) catch {
+            std.sys.IoError { .. } => return 10u8,
+            std.Malformed { .. } => return 1u8,
+            agent_ready_blood.recorder.RecorderError { .. } => return 2u8,
+        }
+        let candidate = flag_value(args, "--candidate")
+        if candidate.len() == 0 {
+            candidate = "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        }
+        let policy = flag_value(args, "--policy")
+        if policy.len() == 0 {
+            policy = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+        let verifier_digest = "sha256:${agent_ready_blood.sha256_hex(agent_ready_blood.verify.VERIFIER_ID)}"
+        let budget_str = flag_value(args, "--budget")
+        let budget = parse_budget(budget_str)
+        let verdict = agent_ready_blood.verify.verify_receipt(receipt, manifest, segment, candidate, policy, verifier_digest, budget)
+        std.sys.Stdio.write_out("$verdict\n")?
+        if verdict.contains("\"verdict\":\"PASS\"") {
+            return 0u8
+        }
+        return 1u8
+    }
+    if command == "replay" {
+        if args.len() < 2 {
+            std.sys.Stdio.eprintln("usage: agent-ready-blood replay <bundle-dir> [--strict]")
+            return 2u8
+        }
+        let dir = args[1]
+        let segment = agent_ready_blood.recorder.read_bundle_text(dir, agent_ready_blood.recorder.SEGMENT_PATH) catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("replay: segment missing")
+                return 10u8
+            }
+            std.Malformed { .. } => {
+                std.sys.Stdio.eprintln("replay: segment not UTF-8")
+                return 1u8
+            }
+            agent_ready_blood.recorder.RecorderError { reason } => {
+                std.sys.Stdio.eprintln("replay: $reason")
+                return 2u8
+            }
+        }
+        let result = agent_ready_blood.replay.replay_segment(segment, 0u64, 10000u64)
+        std.sys.Stdio.write_out("${agent_ready_blood.replay.replay_json(result)}\n")?
+        if result.verdict == "PASS" {
+            return 0u8
+        }
+        if result.verdict == "FAIL" || result.verdict == "ERROR" {
+            return 1u8
+        }
+        if result.verdict == "CANCELLED" {
+            return 4u8
+        }
+        return 3u8
+    }
+    if command == "session" {
+        if args.len() < 2 {
+            std.sys.Stdio.eprintln("usage: agent-ready-blood session <list|show|events> --root <dir>")
+            return 2u8
+        }
+        let sub = args[1]
+        let root = flag_value(args, "--root")
+        if root.len() == 0 {
+            std.sys.Stdio.eprintln("session: --root is required")
+            return 2u8
+        }
+        if sub == "list" {
+            let entries = std.sys.Fs.list(root) catch {
+                std.sys.IoError { .. } => {
+                    std.sys.Stdio.eprintln("session list: cannot read root")
+                    return 10u8
+                }
+            }
+            for i in 0..entries.len() {
+                let dir = "$root/${entries[i].name}"
+                let manifest = std.sys.Fs.read_text("$dir/manifest.json") catch {
+                    std.sys.IoError { .. } => continue,
+                    std.Malformed { .. } => continue,
+                }
+                let doc = std.json.Doc.parse(manifest) catch {
+                    std.json.Bad { .. } => continue
+                }
+                let sid = doc.root().get("session_id")
+                let status = doc.root().get("status")
+                if sid is .Some(s) && status is .Some(st) {
+                    std.sys.Stdio.write_out("{\"session_id\":\"${s.as_str() ?? ""}\",\"status\":\"${st.as_str() ?? ""}\",\"path\":\"$dir\"}\n")?
+                }
+            }
+            return 0u8
+        }
+        if sub == "show" || sub == "events" {
+            let bundle = "$root/${agent_ready_blood.recorder.DEMO_SESSION}"
+            if sub == "events" {
+                let segment = agent_ready_blood.recorder.read_bundle_text(bundle, agent_ready_blood.recorder.SEGMENT_PATH) catch {
+                    std.sys.IoError { .. } => {
+                        std.sys.Stdio.eprintln("session events: segment missing")
+                        return 10u8
+                    }
+                    std.Malformed { .. } => {
+                        std.sys.Stdio.eprintln("session events: segment not UTF-8")
+                        return 1u8
+                    }
+                    agent_ready_blood.recorder.RecorderError { reason } => {
+                        std.sys.Stdio.eprintln("session events: $reason")
+                        return 2u8
+                    }
+                }
+                std.sys.Stdio.write_out(segment)?
+                return 0u8
+            }
+            let manifest = agent_ready_blood.recorder.read_bundle_text(bundle, agent_ready_blood.recorder.MANIFEST_PATH) catch {
+                std.sys.IoError { .. } => {
+                    std.sys.Stdio.eprintln("session show: manifest missing")
+                    return 10u8
+                }
+                std.Malformed { .. } => {
+                    std.sys.Stdio.eprintln("session show: manifest not UTF-8")
+                    return 1u8
+                }
+                agent_ready_blood.recorder.RecorderError { reason } => {
+                    std.sys.Stdio.eprintln("session show: $reason")
+                    return 2u8
+                }
+            }
+            std.sys.Stdio.write_out(manifest)?
+            return 0u8
+        }
+        std.sys.Stdio.eprintln("unknown session subcommand: $sub")
+        return 2u8
     }
     std.sys.Stdio.eprintln("unknown command: $command")
     2u8

@@ -2,7 +2,7 @@
 
 Experimental, local-first, offline core for agent flight recording, deterministic replay, and independent verification. Proposed by the [Blood Master Roadmap](AGENT-READY-BLOOD-MASTER-ROADMAP.md); governed by [ADR-0054](../../decisions/0054-blood-native-experimental-assurance-core.md), [ADR-0055](../../decisions/0055-assurance-format-versioning-and-canonical-integrity.md), and [ADR-0056](../../decisions/0056-blood-toolchain-pin-and-capability-qualification.md), under the permanent constraints of [ADR-0042](../../decisions/0042-v1-freeze-and-parallel-vnext-surface.md) and [ADR-0043](../../decisions/0043-core-posture-and-integration-quarantine.md).
 
-**Status:** AR-B00 baseline established; no experimental native code shipped yet. The stable `agent-ready` CLI, v1 schema, diagnostic registry, action, and npm package are unchanged.
+**Status:** AR-B00 through AR-B04 implemented (B02–B04 under PR review). The stable `agent-ready` CLI, v1 schema, diagnostic registry, action, and npm package are unchanged.
 
 ## Documents
 
@@ -13,6 +13,13 @@ Experimental, local-first, offline core for agent flight recording, deterministi
 - [ADR-0054](../../decisions/0054-blood-native-experimental-assurance-core.md) — contained Blood-native experimental core, separate binary, v1 freeze.
 - [ADR-0055](../../decisions/0055-assurance-format-versioning-and-canonical-integrity.md) — versioned language-independent formats, canonical JSON/NDJSON + CAS, unsigned local integrity.
 - [ADR-0056](../../decisions/0056-blood-toolchain-pin-and-capability-qualification.md) — toolchain pins and runnable capability probes.
+- [ADR-0057](../../decisions/0057-recorder-storage-capability-and-privacy-boundary.md) — file-backed recorder journal, before-persistence redaction, and FS capability widening.
+- [AR-B02 recorder evidence](AR-B02-recorder-evidence.md) — deterministic sealed bundle, fault matrix, secret canary, and 100k-event stress measurements.
+- [Bundle format `agent-ready.bundle/0.1`](specs/bundle-0.1.md) — hash-linked NDJSON segment, CAS blobs, manifest, and inspector verdicts.
+- [AR-B03 replay evidence](AR-B03-replay-evidence.md) — 14 offline scenario fixtures, 20/20 process determinism, first-divergence stopping.
+- [Scenario and strict replay `agent-ready.replay/0.1`](specs/scenario-0.1.md) — pure reducer, result digests, and mode taxonomy.
+- [AR-B04 verification evidence](AR-B04-verification-evidence.md) — 10-clause capture-gated assertion matrix and receipt recomputation.
+- [Assurance receipt `agent-ready.receipt/0.1`](specs/receipt-0.1.md) — unsigned locally verifiable integrity receipt.
 
 ## Boundaries
 
