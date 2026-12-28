@@ -316,7 +316,7 @@ pub fn evaluate_profile(segment_text: str, manifest_json: str, candidate: str, p
     } else {
         clause("evidence-integrity", "FAIL", "chain-or-root-mismatch", first_chain_fail, "bundle_integrity", "manifest.json")
     })
-    let complete_ok = status == "sealed" && gap_line == 0u64 && lines.len() == declared_count
+    let complete_ok = status == "sealed" && gap_line == 0u64 && lines.len() == declared_count && lines.len() > 0u64
     checks2.push(if complete_ok {
         clause("capture-completeness", "PASS", "sealed-no-gaps", 0u64, "bundle_integrity", "manifest.json")
     } else {

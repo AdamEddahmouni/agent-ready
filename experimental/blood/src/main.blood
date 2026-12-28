@@ -42,6 +42,19 @@ priv fn has_flag(args: Vec<str>, flag: str) -> bool {
     false
 }
 
+priv fn is_decimal(s: str) -> bool {
+    if s.len() == 0u64 {
+        return false
+    }
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c < 48 || c > 57 {
+            return false
+        }
+    }
+    true
+}
+
 priv fn parse_budget(s: str) -> u64 {
     let value = 0u64
     if s.len() == 0u64 || s.len() > 12u64 {
@@ -277,6 +290,10 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
             return 2u8
         }
         let seeds_str = flag_value(args, "--seeds")
+        if seeds_str.len() > 0u64 && !is_decimal(seeds_str) {
+            std.sys.Stdio.eprintln("test --campaign: --seeds must be a positive integer")
+            return 2u8
+        }
         let seeds = parse_budget(seeds_str)
         if seeds < 1u64 {
             std.sys.Stdio.eprintln("test --campaign: --seeds must be >= 1")
@@ -291,7 +308,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
     }
     if command == "verify" {
         if args.len() < 2 {
-            std.sys.Stdio.eprintln("usage: agent-ready-blood verify <bundle-dir> [--receipt-out <file>] [--candidate <digest>] [--policy <digest>] [--budget <n>]")
+            std.sys.Stdio.eprintln("usage: agent-ready-blood verify <bundle-dir> [--receipt-out <file>] [--candidate <digest>] [--policy <digest>] [--verifier <digest>] [--budget <n>]")
             return 2u8
         }
         let dir = args[1]

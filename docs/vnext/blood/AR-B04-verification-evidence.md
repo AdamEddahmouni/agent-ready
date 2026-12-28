@@ -7,7 +7,7 @@ Specification: [receipt format 0.1](specs/receipt-0.1.md); governed by [ADR-0055
 
 - `experimental/blood/src/verify/assertions.blood`: 10 fixed assertions with typed `PASS/FAIL/INCONCLUSIVE/ERROR/SKIPPED/CANCELLED` outcomes, explicit `observation` requirements, stable reasons, first-divergence line numbers, evidence references, canonical `outcomes_digest`, and fail-closed aggregate gate. Enforcement clauses derive from event-level `origin`, grant, and evidence fields â€” never from a manifest integer alone; a claimed `capture_level >= 2` without supporting events yields `capture-level-claim-unsupported` (`INCONCLUSIVE`).
 - `experimental/blood/src/verify/receipt.blood`: unsigned locally verifiable receipt binding and verifying **every** body field against the clean bundle and fixed profile, separating `receipt_integrity` from recomputed `assurance_verdict`.
-- CLI: `verify <bundle-dir> [--receipt-out <file>] [--candidate <digest>] [--policy <digest>] [--budget <n>]` and `receipt verify <receipt-file> --bundle <dir> [--candidate <digest>] [--policy <digest>] [--verifier <digest>] [--budget <n>]`. Unknown flags are rejected (exit 2).
+- CLI: `verify <bundle-dir> [--receipt-out <file>] [--candidate <digest>] [--policy <digest>] [--verifier <digest>] [--budget <n>]` and `receipt verify <receipt-file> --bundle <dir> [--candidate <digest>] [--policy <digest>] [--verifier <digest>] [--budget <n>]`. Unknown flags are rejected (exit 2).
 
 ## Native gate
 
