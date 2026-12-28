@@ -1,0 +1,245 @@
+namespace agent_ready_blood
+
+pub struct InvalidEvent {
+    pub reason: str,
+}
+
+pub const MAX_EVENT_BYTES: u64 = 65536u64
+pub const MAX_DEPTH: u64 = 8u64
+pub const MAX_CONTAINER_ITEMS: u64 = 64u64
+pub const MAX_STRING_BYTES: u64 = 4096u64
+
+/// Golden canonical vector; independently hashed with Node.js SHA-256.
+pub const VECTOR_INPUT: str = r#"{"schema":"agent-ready.event/0.1","session_id":"S-example","event_id":"E-example-42","sequence":42,"source_sequence":17,"actor_id":"agent:fixture","observer_id":"adapter:fixture@0.1","kind":"tool.completed","correlation_id":"call-7","causes":["E-example-40"],"logical_time":9,"observed_time":null,"origin":"mediated","payload":{"result_ref":null,"outcome":"succeeded","attempt":1,"tool":"fake.fs.write"},"redaction":"metadata-only"}"#
+
+pub const VECTOR_CANONICAL: str = r#"{"actor_id":"agent:fixture","causes":["E-example-40"],"correlation_id":"call-7","event_id":"E-example-42","kind":"tool.completed","logical_time":9,"observed_time":null,"observer_id":"adapter:fixture@0.1","origin":"mediated","payload":{"attempt":1,"outcome":"succeeded","result_ref":null,"tool":"fake.fs.write"},"redaction":"metadata-only","schema":"agent-ready.event/0.1","sequence":42,"session_id":"S-example","source_sequence":17}"#
+
+pub const VECTOR_DIGEST: str = "sha256:86101701ca84feb58ff75dc84140c2a785eb4ceb533aef5bdaed8ac0debb4c18"
+
+pub fn is_valid_id(s: str) -> bool {
+    if s.len() == 0 || s.len() > 128 {
+        return false
+    }
+    let first = s.byte(0)
+    if !((first >= 65 && first <= 90) || (first >= 97 && first <= 122) || (first >= 48 && first <= 57)) {
+        return false
+    }
+    for i in 1..s.len() {
+        let c = s.byte(i)
+        let alnum = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57)
+        let extra = c == 46 || c == 95 || c == 58 || c == 64 || c == 47 || c == 45
+        if !alnum && !extra {
+            return false
+        }
+    }
+    true
+}
+
+pub fn sha256_hex(data: str) -> str {
+    let bytes = std.bytes.of_str(data)
+    let digest = std.crypto.sha256(bytes.view_of())
+    std.enc.hex_32(digest)
+}
+
+pub fn canonical_number(n: std.json.DocNode) -> str fails { InvalidEvent } {
+    let raw = std.bytes.to_str(n.raw_bytes()) catch {
+        std.Malformed { .. } => fail InvalidEvent { reason: "utf8" }
+    }
+    let u = n.as_u64()
+    if u is .Some(v) && raw == "$v" {
+        return raw
+    }
+    fail InvalidEvent { reason: "non-canonical-number" }
+}
+
+/// Canonical UTF-8 JSON for a bounded, duplicate-key-free DocNode.
+/// Object keys are sorted by byte order; floats and non-integer numbers are rejected.
+pub fn canonical_node(n: std.json.DocNode, depth: u64) -> str fails { InvalidEvent } {
+    if depth > MAX_DEPTH {
+        fail InvalidEvent { reason: "depth-exceeded" }
+    }
+    if n.is_null() {
+        return "null"
+    }
+    if n.is_bool() {
+        if n.as_bool() is .Some(b) {
+            return if b { "true" } else { "false" }
+        }
+        fail InvalidEvent { reason: "bool" }
+    }
+    if n.is_number() {
+        return canonical_number(n)?
+    }
+    if n.is_str() {
+        let s = n.as_str()
+        if s is .Some(text) {
+            if text.len() > MAX_STRING_BYTES {
+                fail InvalidEvent { reason: "string-too-long" }
+            }
+            return std.json.encode(text)
+        }
+        fail InvalidEvent { reason: "str" }
+    }
+    if n.is_array() {
+        if n.len() > MAX_CONTAINER_ITEMS {
+            fail InvalidEvent { reason: "array-too-long" }
+        }
+        let acc = "["
+        let first = true
+        let it = n.elems()
+        loop {
+            let next = it.next(n)
+            if next is .Some(child) {
+                if !first {
+                    acc.push(",")
+                }
+                acc.push(canonical_node(child, depth + 1u64)?)
+                first = false
+                continue
+            }
+            break
+        }
+        acc.push("]")
+        return acc
+    }
+    if n.is_object() {
+        if n.len() > MAX_CONTAINER_ITEMS {
+            fail InvalidEvent { reason: "object-too-many-keys" }
+        }
+        let pairs: Vec<(str, str)> = Vec.new()
+        let it = n.fields()
+        loop {
+            let next = it.next(n)
+            if next is .Some(field) {
+                let key = field.key_str()
+                if key.len() > MAX_STRING_BYTES {
+                    fail InvalidEvent { reason: "key-too-long" }
+                }
+                for i in 0..pairs.len() {
+                    if pairs[i].0 == key {
+                        fail InvalidEvent { reason: "duplicate-key" }
+                    }
+                }
+                let val = canonical_node(field.value, depth + 1u64)?
+                pairs.push((key, val))
+                continue
+            }
+            break
+        }
+        // Selection sort by key bytes (canonical UTF-8 order).
+        for i in 0..pairs.len() {
+            let best = i
+            for j in (i + 1u64)..pairs.len() {
+                if pairs[j].0 < pairs[best].0 {
+                    best = j
+                }
+            }
+            if best != i {
+                let tmp = pairs[i].clone()
+                pairs[i] = pairs[best].clone()
+                pairs[best] = tmp
+            }
+        }
+        let acc = "{"
+        for i in 0..pairs.len() {
+            if i > 0 {
+                acc.push(",")
+            }
+            acc.push(std.json.encode(pairs[i].0))
+            acc.push(":")
+            acc.push(pairs[i].1)
+        }
+        acc.push("}")
+        return acc
+    }
+    fail InvalidEvent { reason: "unknown-json-kind" }
+}
+
+/// Validate the required envelope fields of `agent-ready.event/0.1` and return canonical bytes.
+pub fn validate_envelope(root: std.json.DocNode) -> str fails { InvalidEvent } {
+    if !root.is_object() {
+        fail InvalidEvent { reason: "envelope-not-object" }
+    }
+    if root.len() > 16 {
+        fail InvalidEvent { reason: "envelope-unknown-field" }
+    }
+    // Structural canonicalization first: rejects duplicate keys, non-integer numbers,
+    // depth/size violations before semantic field checks.
+    let _ = canonical_node(root, 0u64)?
+    if root.get("schema") is .Some(s) && s.as_str() is .Some(v) && v == "agent-ready.event/0.1" {
+    } else {
+        fail InvalidEvent { reason: "unsupported-schema" }
+    }
+    let required: [str; 14] = [
+        "schema",
+        "session_id",
+        "event_id",
+        "sequence",
+        "source_sequence",
+        "actor_id",
+        "observer_id",
+        "kind",
+        "causes",
+        "logical_time",
+        "observed_time",
+        "origin",
+        "redaction",
+        "payload",
+    ]
+    for i in 0..14 {
+        let key = required[i]
+        if root.get(key) is .None {
+            fail InvalidEvent { reason: "missing-field" }
+        }
+    }
+    let id_fields: [str; 5] = ["session_id", "event_id", "actor_id", "observer_id", "correlation_id"]
+    for i in 0..5 {
+        let field = id_fields[i]
+        let node = root.get(field)
+        if node is .Some(v) {
+            if !v.is_str() {
+                fail InvalidEvent { reason: "id-not-string" }
+            }
+            if v.as_str() is .Some(text) && !is_valid_id(text) {
+                fail InvalidEvent { reason: "invalid-id" }
+            }
+        }
+    }
+    let uint_fields: [str; 3] = ["sequence", "source_sequence", "logical_time"]
+    for i in 0..3 {
+        let field = uint_fields[i]
+        let node = root.get(field)
+        if node is .Some(v) {
+            let _ = canonical_number(v)?
+        }
+    }
+    let causes = root.get("causes")
+    if causes is .Some(v) && !v.is_array() {
+        fail InvalidEvent { reason: "causes-not-array" }
+    }
+    let payload = root.get("payload")
+    if payload is .Some(v) && !v.is_object() {
+        fail InvalidEvent { reason: "payload-not-object" }
+    }
+    let canonical = canonical_node(root, 0u64)?
+    canonical
+}
+
+/// Normalize one NDJSON event line into canonical bytes and return `sha256:<hex> <canonical>`.
+pub fn normalize_event_line(line: str) -> str fails { InvalidEvent } {
+    if line.len() == 0 || line.len() > MAX_EVENT_BYTES {
+        fail InvalidEvent { reason: "line-bounds" }
+    }
+    if line.contains("\n") || line.contains("\r") {
+        fail InvalidEvent { reason: "embedded-newline" }
+    }
+    let bytes = std.bytes.of_str(line)
+    let doc = std.json.Doc.parse_bytes(bytes.view_of()) catch {
+        std.json.Bad { .. } => fail InvalidEvent { reason: "json-parse" }
+    }
+    let canonical = validate_envelope(doc.root())?
+    if canonical.len() > MAX_EVENT_BYTES {
+        fail InvalidEvent { reason: "canonical-too-large" }
+    }
+    "sha256:${sha256_hex(canonical)} $canonical"
+}

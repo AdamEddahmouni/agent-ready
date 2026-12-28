@@ -1,0 +1,56 @@
+namespace agent_ready_blood
+
+// AR-B01 capability probes. Every function here is pure unless it declares `needs`.
+
+pub fn json_round_trip(value: str) -> str {
+    std.json.encode(value)
+}
+
+pub fn seeded_sequence(seed: u64, count: u64) -> Vec<u64> {
+    let rng = std.rand.seeded(seed)
+    let out: Vec<u64> = Vec.new()
+    loop (i: u64 = 0) {
+        if i >= count {
+            break
+        }
+        out.push(rng.next())
+        continue(i + 1)
+    }
+    out
+}
+
+pub fn tape_choices(seed: u64, count: u64) -> Vec<u64> {
+    let tape = std.tape.fresh(seed)
+    let out: Vec<u64> = Vec.new()
+    loop (i: u64 = 0) {
+        if i >= count {
+            break
+        }
+        out.push(tape.pick(1000))
+        continue(i + 1)
+    }
+    out
+}
+
+/// Deterministic capability probe summary; exercised by `agent-ready-blood probe`.
+pub fn run_probes() -> str {
+    let sha_ok = sha256_hex("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    let json_ok = json_round_trip("a\n\"b") == "\"a\\n\\\"b\""
+    let rng_ok = seeded_sequence(42u64, 8u64) == seeded_sequence(42u64, 8u64)
+    let tape_ok = tape_choices(42u64, 8u64) == tape_choices(42u64, 8u64)
+    let frame_ok = ndjson_frame("{\"a\":1}") is .Some("{\"a\":1}")
+    "{\"sha256\":$sha_ok,\"json\":$json_ok,\"seeded_rng\":$rng_ok,\"tape\":$tape_ok,\"ndjson_framing\":$frame_ok}"
+}
+
+pub fn ndjson_frame(move line: str) -> Option<str> {
+    if line.len() == 0 {
+        return .None
+    }
+    if line.len() > 65536 {
+        return .None
+    }
+    if line.contains("\n") || line.contains("\r") {
+        return .None
+    }
+    .Some(line)
+}

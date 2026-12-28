@@ -1,0 +1,78 @@
+namespace agent_ready_blood
+
+@derive(Copy, Eq, Hash)
+pub enum SessionPhase {
+    Created,
+    Recording,
+    Sealed,
+}
+
+@derive(Copy, Eq, Hash)
+pub struct SessionState {
+    pub phase: SessionPhase,
+    pub was_sealed: bool,
+}
+
+@derive(Copy, Eq, Hash)
+pub enum SessionAct {
+    Start,
+    Seal,
+    Reopen,
+    Idle,
+}
+
+@derive(Copy)
+pub struct SessionModel {
+    pub allow_reseal: bool,
+}
+
+priv fn step_session(m: SessionModel, s: SessionState, a: SessionAct) -> Option<SessionState> {
+    match a {
+        .Start => if s.phase is .Created {
+            .Some(SessionState { phase: .Recording, was_sealed: s.was_sealed })
+        } else {
+            .None
+        },
+        .Seal => if s.phase is .Recording {
+            .Some(SessionState { phase: .Sealed, was_sealed: true })
+        } else {
+            .None
+        },
+        .Reopen => if m.allow_reseal && s.phase is .Sealed {
+            .Some(SessionState { phase: .Recording, was_sealed: s.was_sealed })
+        } else {
+            .None
+        },
+        .Idle => .Some(s),
+    }
+}
+
+impl verify.Model<SessionState, SessionAct> for SessionModel {
+    fn init(_m: Self, mut out: Vec<SessionState>) {
+        out.push(SessionState { phase: .Created, was_sealed: false })
+    }
+
+    fn actions(m: Self, s: SessionState, mut out: Vec<SessionAct>) {
+        if s.phase is .Created {
+            out.push(.Start)
+        }
+        if s.phase is .Recording {
+            out.push(.Seal)
+        }
+        if s.phase is .Sealed {
+            out.push(.Reopen)
+        }
+        out.push(.Idle)
+        let _ = m
+    }
+
+    fn step(m: Self, s: SessionState, a: SessionAct) -> Option<SessionState> {
+        step_session(m, s, a)
+    }
+
+    fn check(_m: Self, s: SessionState, mut broken: Vec<verify.FailureId>) {
+        if s.was_sealed && s.phase is .Recording {
+            broken.push(verify.FailureId.invariant("session", verify.FailureKind.Custom("resealed-after-seal")))
+        }
+    }
+}

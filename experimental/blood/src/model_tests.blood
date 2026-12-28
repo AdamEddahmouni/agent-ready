@@ -1,0 +1,16 @@
+namespace agent_ready_blood
+
+test "finite session lifecycle model proves safety" {
+    let spec = verify.spec<SessionModel, SessionState, SessionAct>(SessionModel { allow_reseal: false })
+    let proof = spec.try_explore(.{ name: "session_lifecycle_safe", deadlock: true }).verdict
+    assert proof is .Proved { stats: .Graph { states, .. } } && states == 3
+}
+
+test "finite session lifecycle model detects planted invalid transition" {
+    let spec = verify.spec<SessionModel, SessionState, SessionAct>(SessionModel { allow_reseal: true })
+    let proof = spec.try_explore(.{ name: "session_lifecycle_bug", deadlock: true }).verdict
+    match proof {
+        .Violated { id, .. } => assert id.op == "session",
+        _ => assert false,
+    }
+}

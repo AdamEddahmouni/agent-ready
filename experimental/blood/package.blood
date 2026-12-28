@@ -1,0 +1,10 @@
+Package {
+    name: "agent_ready_blood"
+    version: "0.0.1"
+    src: "src"
+    entry: "agent_ready_blood.main"
+    toolchain: "0.0.26"
+    caps: [.Stdio, .Env]
+    test_caps: [.Stdio, .Env]
+    deps: [Dep { name: "verify", source: .Blood }]
+}

@@ -7,6 +7,8 @@ Experimental, local-first, offline core for agent flight recording, deterministi
 ## Documents
 
 - [AR-B00 baseline evidence](AR-B00-baseline-evidence.md) — exact repository state, quality-gate outputs, pins, protection policy, and observed documentation drift.
+- [AR-B01 capability matrix](AR-B01-capability-matrix.md) — Blood 0.0.26 runnable probes, native TCB, and honest `verified`/`experimental`/`gap`/`unsupported` states.
+- [Event format `agent-ready.event/0.1`](specs/event-0.1.md) — draft versioned envelope, canonical encoding, bounds, and initial event kinds.
 - [Workstream register](workstream-register.md) — dependency-aware milestones, work packages, decision/risk registers, and upstream blocker ledger.
 - [ADR-0054](../../decisions/0054-blood-native-experimental-assurance-core.md) — contained Blood-native experimental core, separate binary, v1 freeze.
 - [ADR-0055](../../decisions/0055-assurance-format-versioning-and-canonical-integrity.md) — versioned language-independent formats, canonical JSON/NDJSON + CAS, unsigned local integrity.
