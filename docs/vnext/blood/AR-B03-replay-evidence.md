@@ -8,7 +8,7 @@ Specifications: [scenario and strict replay 0.1](specs/scenario-0.1.md); [event 
 - `experimental/blood/src/world/world.blood`: pure deterministic reducer (no `needs`, no clock, no randomness, no FS, no network, no process). Enforces sequence/logical-time monotonicity, step budget, grant scope/expiry/revocation, per-attempt tool pairing, bounded retries, protected-path refusal, cancellation, and explicit `INCONCLUSIVE` on missing/redacted results and capture gaps.
 - `experimental/blood/src/replay/replay.blood`: strict hash-linked segment verification plus replay reduction, first-divergence line/reason, canonical `world_digest` and `replay_digest`.
 - `experimental/blood/src/replay/scenarios.blood`: 14 fixed offline scenario fixtures with pre-registered expected verdicts.
-- CLI additions: `simulate <scenario-id> | --list`, `replay <bundle-dir> [--strict]`.
+- CLI additions: `simulate <scenario-id> | --list`, `replay <bundle-dir> [--strict]` (`--strict` is an explicit no-op because strict is the only replay mode).
 
 ## Native gate
 

@@ -87,14 +87,11 @@ priv fn safe_chars(value: str) -> bool {
     if value.len() == 0u64 || value.len() > 256u64 {
         return false
     }
-    if value.contains("SECRET")
-        || value.contains("secret")
-        || value.contains("CANARY")
-        || value.contains("canary")
-        || value.contains("TOKEN")
-        || value.contains("token")
-        || value.contains("PASSWORD")
-        || value.contains("password")
+    let folded = std.text.ascii_lower_str(value)
+    if folded.contains("secret")
+        || folded.contains("canary")
+        || folded.contains("token")
+        || folded.contains("password")
     {
         return false
     }

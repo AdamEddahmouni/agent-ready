@@ -9,7 +9,7 @@ Status: draft for AR-B03; governed by [ADR-0055](../../../decisions/0055-assuran
 | Strict recorded replay |            No |                No | Same normalized captured calls/results under declared ordering and replayable inputs; stops at first divergence or gap. |
 | Controlled simulation  | No (scripted) |                No | Replays typed scenario fixtures in a pure deterministic world; counterfactual, not a claim about history.               |
 
-`agent-ready-blood replay <bundle>` performs strict recorded replay over the bundle's hash-linked segment in a pure world. `agent-ready-blood simulate <scenario-id>` runs a named offline scenario fixture. Neither invokes an LLM, network, host process, clock, randomness, or filesystem writes.
+`agent-ready-blood replay <bundle> [--strict]` performs strict recorded replay over the bundle's hash-linked segment in a pure world; `--strict` is an explicit no-op because strict is the only replay mode. `agent-ready-blood simulate <scenario-id>` runs a named offline scenario fixture. Neither invokes an LLM, network, host process, clock, randomness, or filesystem writes.
 
 ## World reducer
 
