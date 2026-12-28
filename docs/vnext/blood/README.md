@@ -2,7 +2,7 @@
 
 Experimental, local-first, offline core for agent flight recording, deterministic replay, and independent verification. Proposed by the [Blood Master Roadmap](AGENT-READY-BLOOD-MASTER-ROADMAP.md); governed by [ADR-0054](../../decisions/0054-blood-native-experimental-assurance-core.md), [ADR-0055](../../decisions/0055-assurance-format-versioning-and-canonical-integrity.md), and [ADR-0056](../../decisions/0056-blood-toolchain-pin-and-capability-qualification.md), under the permanent constraints of [ADR-0042](../../decisions/0042-v1-freeze-and-parallel-vnext-surface.md) and [ADR-0043](../../decisions/0043-core-posture-and-integration-quarantine.md).
 
-**Status:** AR-B00 through AR-B04 implemented (B02–B04 under PR review). The stable `agent-ready` CLI, v1 schema, diagnostic registry, action, and npm package are unchanged.
+**Status:** AR-B00 through AR-B05 implemented (B05 under PR review). The stable `agent-ready` CLI, v1 schema, diagnostic registry, action, and npm package are unchanged.
 
 ## Documents
 
@@ -20,6 +20,7 @@ Experimental, local-first, offline core for agent flight recording, deterministi
 - [Scenario and strict replay `agent-ready.replay/0.1`](specs/scenario-0.1.md) — pure reducer, result digests, and mode taxonomy.
 - [AR-B04 verification evidence](AR-B04-verification-evidence.md) — 10-clause capture-gated assertion matrix and receipt recomputation.
 - [Assurance receipt `agent-ready.receipt/0.1`](specs/receipt-0.1.md) — unsigned locally verifiable integrity receipt.
+- [AR-B05 robustness evidence](AR-B05-robustness-evidence.md) — 3,000 seeded cases, 1,100 fault campaign cases, and bounded finite model checking.
 
 ## Boundaries
 

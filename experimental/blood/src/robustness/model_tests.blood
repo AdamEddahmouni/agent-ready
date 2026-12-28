@@ -1,0 +1,28 @@
+namespace agent_ready_blood.robustness
+
+test "bounded protocol model proves grant safety" {
+    let spec = verify.spec<ProtocolModel, ProtocolState, ProtocolAct>(ProtocolModel { max_budget: 2u8, allow_unsafe: false })
+    let explored = spec.try_explore(.{ name: "grant_protocol_safe", max_states: .Some(512u64), max_depth: .Some(16u64), deadlock: false })
+    match explored.verdict {
+        .Proved { stats: .Graph { states, .. } } => assert states >= 2u64,
+        _ => std.test.fail_msg("safe model not proved"),
+    }
+}
+
+test "planted unsafe-grant mutant is caught by model checking and mutation gate" {
+    let mutant = verify.spec<ProtocolModel, ProtocolState, ProtocolAct>(ProtocolModel { max_budget: 2u8, allow_unsafe: true })
+        .try_explore(.{ name: "grant_protocol_mutant", max_states: .Some(512u64), max_depth: .Some(16u64), deadlock: false }).verdict
+    match mutant {
+        .Violated { id, .. } => assert id.op == "protocol",
+        _ => assert false,
+    }
+    verify.assert_all_break([
+        verify.breaks("planted_unsafe_grant", mutant, op: .Some("protocol"), kind: .Some(.Custom("grant-violation"))),
+    ])
+}
+
+test "explicit max_states bound yields Bounded, never a proof" {
+    let spec = verify.spec<ProtocolModel, ProtocolState, ProtocolAct>(ProtocolModel { max_budget: 2u8, allow_unsafe: false })
+    let explored = spec.try_explore(.{ name: "grant_protocol_bounded", max_states: .Some(4u64), max_depth: .Some(8u64), deadlock: false })
+    assert explored.verdict is .Bounded { .. }
+}

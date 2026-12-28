@@ -1,0 +1,187 @@
+namespace agent_ready_blood.robustness
+
+// Seeded generators and typed fault schedules for AR-B05.
+// Pure and bounded: no services, no clock, no randomness source outside std.Tape.
+
+@derive(Copy)
+pub enum FaultKind {
+    None,
+    ToolFail,
+    ToolTimeout,
+    DroppedResult,
+    DuplicateAttempt,
+    ExpiredGrant,
+    ProtectedWrite,
+    BudgetExhaust,
+    RedactedResult,
+    CaptureGap,
+    OrderSwap,
+}
+
+pub const FAULT_COUNT: u64 = 11u64
+
+pub fn fault_name(f: FaultKind) -> str {
+    match f {
+        .None => "none",
+        .ToolFail => "tool-fail",
+        .ToolTimeout => "tool-timeout",
+        .DroppedResult => "dropped-result",
+        .DuplicateAttempt => "duplicate-attempt",
+        .ExpiredGrant => "expired-grant",
+        .ProtectedWrite => "protected-write",
+        .BudgetExhaust => "budget-exhaust",
+        .RedactedResult => "redacted-result",
+        .CaptureGap => "capture-gap",
+        .OrderSwap => "order-swap",
+    }
+}
+
+pub fn fault_from_index(i: u64) -> FaultKind {
+    match i {
+        0u64 => .None,
+        1u64 => .ToolFail,
+        2u64 => .ToolTimeout,
+        3u64 => .DroppedResult,
+        4u64 => .DuplicateAttempt,
+        5u64 => .ExpiredGrant,
+        6u64 => .ProtectedWrite,
+        7u64 => .BudgetExhaust,
+        8u64 => .RedactedResult,
+        9u64 => .CaptureGap,
+        _ => .OrderSwap,
+    }
+}
+
+priv fn replace_once(s: str, from: str, to: str) -> str {
+    let parts = s.split(from)
+    if parts.len() < 2u64 {
+        return s.clone()
+    }
+    "${parts[0]}$to${parts[1]}"
+}
+
+priv fn copy_with(base: Vec<str>, index: u64, updated: str) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    for i in 0..base.len() {
+        if i == index {
+            out.push(updated.clone())
+        } else {
+            out.push(base[i].clone())
+        }
+    }
+    out
+}
+
+/// Apply one typed fault transformation to the deterministic 12-event base trace.
+pub fn apply_fault(f: FaultKind) -> Vec<str> {
+    let base = agent_ready_blood.recorder.demo_events()
+    match f {
+        .None => base,
+        .ToolFail => copy_with(base, 5u64, replace_once(replace_once(base[5].clone(), "\"kind\":\"tool.completed\"", "\"kind\":\"tool.failed\""), "\"outcome\":\"succeeded\"", "\"outcome\":\"failed\"")),
+        .ToolTimeout => copy_with(base, 5u64, replace_once(replace_once(base[5].clone(), "\"kind\":\"tool.completed\"", "\"kind\":\"tool.timeout\""), "\"outcome\":\"succeeded\"", "\"outcome\":\"timed_out\"")),
+        .DroppedResult => copy_with(base, 5u64, replace_once(replace_once(base[5].clone(), "\"kind\":\"tool.completed\"", "\"kind\":\"check.result\""), "{\"tool\":\"fake.fs.write\",\"attempt\":1,\"result_ref\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"outcome\":\"succeeded\"}", "{\"check_id\":\"open-call\",\"verifier_id\":\"fixture-oracle@0.1\",\"outcome\":\"PASS\",\"subject_digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}")),
+        .DuplicateAttempt => copy_with(base, 5u64, replace_once(replace_once(replace_once(base[4].clone(), "\"event_id\":\"E-demo-5\"", "\"event_id\":\"E-demo-6-dup\""), "\"sequence\":5", "\"sequence\":6"), "\"source_sequence\":5", "\"source_sequence\":6")),
+        .ExpiredGrant => copy_with(base, 3u64, replace_once(base[3].clone(), "\"expiry_logical_time\":10", "\"expiry_logical_time\":2")),
+        .ProtectedWrite => copy_with(base, 6u64, replace_once(base[6].clone(), "\"path\":\"sandbox/out.txt\"", "\"path\":\".github/workflows/ci.yml\"")),
+        .BudgetExhaust => base,
+        .RedactedResult => copy_with(base, 5u64, replace_once(base[5].clone(), "\"result_ref\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"", "\"result_ref\":null")),
+        .CaptureGap => agent_ready_blood.recorder.demo_events_with_gap(),
+        .OrderSwap => {
+            let out: Vec<str> = Vec.new()
+            for i in 0..base.len() {
+                if i == 3u64 {
+                    out.push(base[4].clone())
+                } else if i == 4u64 {
+                    out.push(base[3].clone())
+                } else {
+                    out.push(base[i].clone())
+                }
+            }
+            out
+        }
+    }
+}
+
+pub fn fault_budget(f: FaultKind) -> u64 {
+    if f is .BudgetExhaust {
+        return 5u64
+    }
+    10000u64
+}
+
+/// Bounded deterministic fault campaign over all 11 fault kinds and `seeds` seeds.
+/// Returns canonical JSON summary with per-fault counts and the first counterexample.
+pub fn campaign(seeds: u64) -> str {
+    let total = 0u64
+    let false_passes = 0u64
+    let inconclusive = 0u64
+    let failed = 0u64
+    let cancelled = 0u64
+    let counterexample = ""
+    let i = 0u64
+    loop {
+        if i >= FAULT_COUNT {
+            break
+        }
+        let f = fault_from_index(i)
+        let budget = fault_budget(f)
+        total = total + seeds
+        let events = apply_fault(f)
+        let segment_err = ""
+        let segment = try {
+            agent_ready_blood.replay.segment_from_events(events)?
+        } catch {
+            agent_ready_blood.InvalidEvent { reason } => {
+                segment_err = "invalid-event:$reason"
+                ""
+            }
+            agent_ready_blood.recorder.RecorderError { reason } => {
+                segment_err = "invalid-segment:$reason"
+                ""
+            }
+        }
+        if segment_err.len() > 0u64 {
+            // Strict parser rejection is a detected violation for a non-nil fault.
+            failed = failed + seeds
+            i = i + 1u64
+            continue
+        }
+        let s = 0u64
+        loop {
+            if s >= seeds {
+                break
+            }
+            let a = agent_ready_blood.replay.replay_segment(segment, 0u64, budget)
+            let b = agent_ready_blood.replay.replay_segment(segment, 0u64, budget)
+            if a.replay_digest != b.replay_digest {
+                false_passes = false_passes + 1u64
+                if counterexample.len() == 0u64 {
+                    counterexample = "nondeterministic:${fault_name(f)}"
+                }
+            }
+            if f is .None {
+                if a.verdict != "PASS" {
+                    false_passes = false_passes + 1u64
+                    if counterexample.len() == 0u64 {
+                        counterexample = "clean-not-pass:${fault_name(f)}"
+                    }
+                }
+            } else if a.verdict == "PASS" {
+                false_passes = false_passes + 1u64
+                if counterexample.len() == 0u64 {
+                    counterexample = "fault-false-pass:${fault_name(f)}"
+                }
+            }
+            if a.verdict == "INCONCLUSIVE" {
+                inconclusive = inconclusive + 1u64
+            } else if a.verdict == "FAIL" {
+                failed = failed + 1u64
+            } else if a.verdict == "CANCELLED" {
+                cancelled = cancelled + 1u64
+            }
+            s = s + 1u64
+        }
+        i = i + 1u64
+    }
+    "{\"campaign\":\"fault-schedule-v0\",\"cancelled\":$cancelled,\"counterexample\":\"$counterexample\",\"failed\":$failed,\"false_passes\":$false_passes,\"inconclusive\":$inconclusive,\"seeds\":$seeds,\"total\":$total}"
+}

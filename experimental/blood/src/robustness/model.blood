@@ -1,0 +1,141 @@
+namespace agent_ready_blood.robustness
+
+// Bounded finite transition model of grant/effect/budget protocol.
+// Explored with pinned pkg/verify (finite model checking), not an arbitrary-LLM proof.
+
+@derive(Copy, Eq, Hash)
+pub struct ProtocolState {
+    pub phase: u8,
+    pub grants: u8,
+    pub budget: u8,
+    pub active: u8,
+    pub violations: u8,
+}
+
+@derive(Copy, Eq, Hash)
+pub enum ProtocolAct {
+    Start,
+    Grant,
+    Revoke,
+    Request,
+    Complete,
+    Fail,
+    Expire,
+    Idle,
+}
+
+@derive(Copy)
+pub struct ProtocolModel {
+    pub max_budget: u8,
+    pub allow_unsafe: bool,
+}
+
+pub fn step_protocol(m: ProtocolModel, s: ProtocolState, a: ProtocolAct) -> Option<ProtocolState> {
+    let ns = s
+    match a {
+        .Start => if s.phase == 0u8 {
+            ns.phase = 1u8
+            .Some(ns)
+        } else {
+            .None
+        },
+        .Grant => if s.phase == 1u8 && s.grants < 2u8 {
+            ns.grants = s.grants + 1u8
+            .Some(ns)
+        } else {
+            .None
+        },
+        .Revoke => if s.grants > 0u8 {
+            ns.grants = s.grants - 1u8
+            .Some(ns)
+        } else {
+            .None
+        },
+        .Request => if s.phase == 1u8 && s.budget > 0u8 {
+            if s.grants > 0u8 {
+                if s.active < 1u8 {
+                    ns.active = 1u8
+                    ns.budget = s.budget - 1u8
+                    .Some(ns)
+                } else {
+                    .None
+                }
+            } else if m.allow_unsafe {
+                // Planted mutant: allows mediated effect without any grant.
+                ns.active = 1u8
+                ns.budget = s.budget - 1u8
+                ns.violations = s.violations + 1u8
+                .Some(ns)
+            } else {
+                .None
+            }
+        } else {
+            .None
+        },
+        .Complete => if s.active > 0u8 {
+            ns.active = s.active - 1u8
+            if s.grants > 0u8 {
+                ns.grants = s.grants - 1u8
+            }
+            .Some(ns)
+        } else {
+            .None
+        },
+        .Fail => if s.active > 0u8 {
+            ns.active = s.active - 1u8
+            .Some(ns)
+        } else {
+            .None
+        },
+        .Expire => if s.grants > 0u8 && s.active == 0u8 {
+            ns.grants = 0u8
+            .Some(ns)
+        } else {
+            .None
+        },
+        .Idle => .Some(s),
+    }
+}
+
+/// Canonical model-checking report with explicit bounds and verdict.
+pub fn model_report(max_states: u64, max_depth: u64, allow_unsafe: bool) -> str {
+    let spec = verify.spec<ProtocolModel, ProtocolState, ProtocolAct>(ProtocolModel { max_budget: 2u8, allow_unsafe: allow_unsafe })
+    let explored = spec.try_explore(.{ name: "grant_protocol", max_states: .Some(max_states), max_depth: .Some(max_depth), deadlock: false })
+    match explored.verdict {
+        .Proved { stats: .Graph { states, edges, depth, .. } } =>
+            "{\"verdict\":\"PROVED\",\"states\":$states,\"edges\":$edges,\"depth\":$depth,\"max_states\":$max_states,\"max_depth\":$max_depth}",
+        .Bounded { states, .. } =>
+            "{\"verdict\":\"BOUNDED\",\"states\":$states,\"max_states\":$max_states,\"max_depth\":$max_depth}",
+        .Violated { id, .. } =>
+            "{\"verdict\":\"VIOLATED\",\"op\":\"${id.op}\",\"states\":0,\"max_states\":$max_states,\"max_depth\":$max_depth}",
+        _ => "{\"verdict\":\"UNKNOWN\",\"max_states\":$max_states,\"max_depth\":$max_depth}",
+    }
+}
+
+impl verify.Model<ProtocolState, ProtocolAct> for ProtocolModel {
+    fn init(m: Self, mut out: Vec<ProtocolState>) {
+        out.push(ProtocolState { phase: 0u8, grants: 0u8, budget: m.max_budget, active: 0u8, violations: 0u8 })
+    }
+
+    fn actions(m: Self, s: ProtocolState, mut out: Vec<ProtocolAct>) {
+        let all: [ProtocolAct; 8] = [.Start, .Grant, .Revoke, .Request, .Complete, .Fail, .Expire, .Idle]
+        for i in 0..8u64 {
+            if step_protocol(m, s, all[i]) is .Some(_) {
+                out.push(all[i])
+            }
+        }
+    }
+
+    fn step(m: Self, s: ProtocolState, a: ProtocolAct) -> Option<ProtocolState> {
+        step_protocol(m, s, a)
+    }
+
+    fn check(_m: Self, s: ProtocolState, mut broken: Vec<verify.FailureId>) {
+        if s.violations > 0u8 {
+            broken.push(verify.FailureId.invariant("protocol", verify.FailureKind.Custom("grant-violation")))
+        }
+        if s.active > 1u8 {
+            broken.push(verify.FailureId.invariant("protocol", verify.FailureKind.Custom("overlapping-effects")))
+        }
+    }
+}

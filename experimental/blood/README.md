@@ -4,13 +4,13 @@ Experimental, offline, local-first native implementation of the [Agent-Ready Blo
 
 **Not part of the frozen v1 package.** No changes to `src/`, `schemas/v1/`, `package.json`, `action.yml`, or existing golden fixtures.
 
-## Status (AR-B02 + AR-B03 + AR-B04 implemented)
+## Status (AR-B02 through AR-B05 implemented)
 
 - Native `agent-ready-blood` binary, `caps: [.Stdio, .Env, .Fs]` per [ADR-0057](../../docs/decisions/0057-recorder-storage-capability-and-privacy-boundary.md), pinned to Blood `0.0.26` and `verify` via `package.lock`.
-- Implemented commands: `doctor`, `probe`, `normalize`, `record demo`, `session list|show|events`, `bundle inspect`, `simulate`, `replay`, `verify`, `receipt verify`.
+- Implemented commands: `doctor`, `probe`, `normalize`, `record demo`, `session list|show|events`, `bundle inspect`, `simulate`, `replay`, `verify`, `receipt verify`, `test --campaign`, `model-check`.
 - Canonical `agent-ready.event/0.1` codec, `agent-ready.bundle/0.1` hash-linked journal + CAS payload store with before-persistence metadata-only redaction, and pure strict replay reducer with 14 offline scenario fixtures.
-- 36 native tests including seeded canonicalization properties, `std.sys.MemFs`/fixed clock/`Tasks.Deterministic` probes, `pkg/verify` finite session-lifecycle model, recorder fault/recovery matrix, replay verdict/determinism checks, and capture-gated assertion/receipt recomputation.
-- Evidence: [AR-B01 capability matrix](../../docs/vnext/blood/AR-B01-capability-matrix.md), [AR-B02 recorder evidence](../../docs/vnext/blood/AR-B02-recorder-evidence.md), [AR-B03 replay evidence](../../docs/vnext/blood/AR-B03-replay-evidence.md), [AR-B04 verification evidence](../../docs/vnext/blood/AR-B04-verification-evidence.md).
+- 43 native tests including seeded canonicalization properties, `std.sys.MemFs`/fixed clock/`Tasks.Deterministic` probes, `pkg/verify` finite models, recorder fault/recovery matrix, replay verdict/determinism checks, capture-gated assertion/receipt recomputation, 11-kind fault campaign, and bounded model checking with mutation gate.
+- Evidence: [AR-B01 capability matrix](../../docs/vnext/blood/AR-B01-capability-matrix.md), [AR-B02 recorder evidence](../../docs/vnext/blood/AR-B02-recorder-evidence.md), [AR-B03 replay evidence](../../docs/vnext/blood/AR-B03-replay-evidence.md), [AR-B04 verification evidence](../../docs/vnext/blood/AR-B04-verification-evidence.md), [AR-B05 robustness evidence](../../docs/vnext/blood/AR-B05-robustness-evidence.md).
 
 ## Build (Windows x86-64, pinned toolchain)
 
@@ -36,6 +36,10 @@ experimental\blood\dist\agent-ready-blood.exe simulate success-clean
 # Capture-gated verification and unsigned receipt recomputation
 experimental\blood\dist\agent-ready-blood.exe verify <bundle-dir> --receipt-out receipt.json
 experimental\blood\dist\agent-ready-blood.exe receipt verify receipt.json --bundle <bundle-dir>
+
+# Seeded fault campaign and bounded model checking
+experimental\blood\dist\agent-ready-blood.exe test --campaign --seeds 100
+experimental\blood\dist\agent-ready-blood.exe model-check --max-states 512 --max-depth 16
 
 # 100k-event bounded streaming stress
 powershell -File experimental/blood/scripts/stress.ps1 -Events 100000
