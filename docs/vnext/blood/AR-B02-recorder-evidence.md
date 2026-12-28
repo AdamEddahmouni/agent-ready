@@ -1,11 +1,11 @@
-# AR-B02 â€” Flight recorder MVP: evidence pack
+# AR-B02 � Flight recorder MVP: evidence pack
 
-Date: 2026-12-28 Â· Status: implemented and measured on Windows x86-64 with Blood 0.0.26; PR pending review.
+Date: 2026-12-28 · Status: implemented and measured on Windows x86-64 with Blood 0.0.26; PR pending review.
 Specifications: [event format 0.1](specs/event-0.1.md), [bundle format 0.1](specs/bundle-0.1.md); [ADR-0057](../../decisions/0057-recorder-storage-capability-and-privacy-boundary.md).
 
 ## Implemented CLI (implemented commands only)
 
-`agent-ready-blood doctor` Â· `probe` Â· `normalize` Â· `record demo --output <dir> [--gap] [--force]` Â· `session list --root <dir>` Â· `session show --root <dir>` Â· `session events --root <dir>` Â· `bundle inspect <dir>`
+`agent-ready-blood doctor` · `probe` · `normalize` · `record demo --output <dir> [--gap] [--force]` · `session list --root <dir>` · `session show --root <dir>` · `session events --root <dir>` · `bundle inspect <dir>`
 
 Exit contract: `0` ok, `1` invalid event/bundle, `2` usage or unsafe path/output refusal, `3` incomplete evidence, `10` I/O error.
 

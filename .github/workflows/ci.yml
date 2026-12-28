@@ -41,6 +41,9 @@ jobs:
       - name: Check immutable GitHub Action pins
         run: pnpm check:action-pins
 
+      - name: Check Blood assurance offline boundary and compatibility corpus
+        run: pnpm check:blood-assurance
+
       - name: Lint
         run: pnpm lint
 

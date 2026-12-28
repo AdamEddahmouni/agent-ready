@@ -27,7 +27,7 @@ export default [
         projectService: {
           // Plain ESM config and research scripts are outside the TypeScript
           // program; the default project count stays small and explicit.
-          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 12,
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 20,
           // `scripts/regenerate-discover-fixture.ts` is the one typed script: it
           // imports the implementation to generate the canonical discovery JSON
           // fixture, so it is part of the TypeScript program and is type-checked

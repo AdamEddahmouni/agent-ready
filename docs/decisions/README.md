@@ -65,6 +65,7 @@ not need one — see `GOVERNANCE.md` for the full criteria.
 | [0055](0055-assurance-format-versioning-and-canonical-integrity.md) | Versioned language-independent assurance formats and canonical integrity |
 | [0056](0056-blood-toolchain-pin-and-capability-qualification.md)    | Blood toolchain pin and capability qualification by probes               |
 | [0057](0057-recorder-storage-capability-and-privacy-boundary.md)    | File-backed recorder journal, privacy boundary, and FS capability        |
+| [0058](0058-passive-assurance-before-active-governance.md)          | Passive assurance before active evolution governance (proposed)          |
 
 ADR-0037, ADR-0038 and ADR-0039 were accepted only on an unmerged branch and
 are retired; they are superseded or deferred by [ADR-0050](0050-supersede-v07-analysis-roadmap.md)
