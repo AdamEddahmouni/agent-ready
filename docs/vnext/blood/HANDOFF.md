@@ -33,7 +33,7 @@ Execute `Agent-Ready-Blood-Master-Roadmap.md` (archived at [AGENT-READY-BLOOD-MA
 
 ## What works (evidence-linked)
 
-- Native offline core: 47 Blood tests, 0 lint findings, `blood check/test/lint/build --offline --read-only-store`, 14 offline scenarios, 11-kind fault campaign (1,100 cases, 0 false passes), 3,000 seeded cases, 16-state proven bounded protocol model with mutation gate.
+- Native offline core: 50 Blood tests, 0 lint findings, `blood check/test/lint/build --offline --read-only-store`, 14 offline scenarios, 11-kind fault campaign (1,100 cases, 0 false passes), 3,000 seeded cases, 16-state proven bounded protocol model with mutation gate.
 - Strict schema validation, metadata-first redaction (closed `reason` vocabulary + bounded `path`/metadata grammar + secret-pattern screening), hash-linked NDJSON journal, content-addressed blobs, atomic manifest, safe path checks, evidence-based enforcement gating, unsigned receipt with full-field recomputation.
 - Clean-room reproduction (`experimental/blood/scripts/cleanroom.ps1`) byte-exact against `compatibility/assurance/v0`, 20x determinism, 0 secret canary hits.
 - 100k-event streaming normalize: 100,000/100,000 lines, 1,647 ms pure binary, 50.52 MB sampled peak working set.
@@ -48,7 +48,7 @@ Execute `Agent-Ready-Blood-Master-Roadmap.md` (archived at [AGENT-READY-BLOOD-MA
 
 ## Commands actually run / exit codes / test counts
 
-- `powershell -File experimental/blood/scripts/build.ps1` â†’ 47 passed | 0 failed | 0 skipped | 0 refused; lint 0 findings; build + doctor + probe exit 0.
+- `powershell -File experimental/blood/scripts/build.ps1` â†’ 50 passed | 0 failed | 0 skipped | 0 refused; lint 0 findings; build + doctor + probe exit 0.
 - `powershell -File experimental/blood/scripts/cleanroom.ps1` â†’ all corpus matches true; 20x determinism 1; canary hits 0; `verify` exit 3 (INCONCLUSIVE), `receipt_verify` exit 3 (`receipt_integrity: PASS`, `assurance_verdict: INCONCLUSIVE`).
 - `npx vitest run --maxWorkers=2` â†’ 82 files passed, 1,173 passed | 2 skipped. `--maxWorkers=2` used locally due to 16 GiB host memory pressure; CI unmodified.
 - `pnpm format:check`, `pnpm check:action-pins`, `pnpm check:commit-signing`, `pnpm check:blood-assurance`, `pnpm lint`, `pnpm typecheck`, `pnpm conformance:check` (9/9), `pnpm test:package`, `pnpm audit --prod --audit-level=high` all pass.
@@ -56,7 +56,7 @@ Execute `Agent-Ready-Blood-Master-Roadmap.md` (archived at [AGENT-READY-BLOOD-MA
 ## Safety / privacy / compat checks and residual risks
 
 - Compile-time `[.Stdio, .Env, .Fs]`; CI `check:blood-assurance` enforces no `.Net`/`.Process`/FFI/unsafe/network tokens and corpus integrity.
-- Two independent read-only audits completed; all confirmed critical/high/medium defects remediated with regression tests (PR #111).
+- Three independent read-only verifications completed; all confirmed critical/high/medium defects from the first two audits remediated with regression tests (PR #111 and PR #123). Third verification of PR #123 reported in PR #123.
 - Residual risks documented in [RELEASE-QUALIFICATION.md](../../../experimental/blood/RELEASE-QUALIFICATION.md) and [workstream-register.md](workstream-register.md).
 
 ## Upstream blocker IDs / minimum repro
@@ -65,7 +65,7 @@ No confirmed upstream Blood defect. Non-defect note: `blood map --sig` expects s
 
 ## Reviewer findings / changes fixed / unresolved findings
 
-First independent review: 3 critical + 5 high + medium defects â€” all fixed in PR #111 with regression tests. Second independent review of PR #111: pending at time of this handoff.
+First independent review: 3 critical + 5 high + medium defects â€” all fixed in PR #111 with regression tests. Second independent review of PR #111 confirmed 1 critical self-asserted-origin enforcement bypass, 2 high (grant identity ignored, empty-bundle replay overflow trap), 1 high (nested/lowercase redaction bypass), and medium residuals (per-kind payload validation, `--seeds 00`, `--verifier`/`--strict`, profile session binding). All fixed in PR #123 with regression tests. Enforcement PASS is impossible in 0.1 without a qualified capture trust anchor; no real adapter or OS isolation exists yet.
 
 ## Next package / dependency / blocked decisions (escalate to Adam)
 
