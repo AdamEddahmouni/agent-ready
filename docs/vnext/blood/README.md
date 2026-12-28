@@ -1,0 +1,20 @@
+# Agent-Ready Blood-native assurance workstream
+
+Experimental, local-first, offline core for agent flight recording, deterministic replay, and independent verification. Proposed by the [Blood Master Roadmap](../../../Agent-Ready-Blood-Master-Roadmap.md); governed by [ADR-0054](../../decisions/0054-blood-native-experimental-assurance-core.md), [ADR-0055](../../decisions/0055-assurance-format-versioning-and-canonical-integrity.md), and [ADR-0056](../../decisions/0056-blood-toolchain-pin-and-capability-qualification.md), under the permanent constraints of [ADR-0042](../../decisions/0042-v1-freeze-and-parallel-vnext-surface.md) and [ADR-0043](../../decisions/0043-core-posture-and-integration-quarantine.md).
+
+**Status:** AR-B00 baseline established; no experimental native code shipped yet. The stable `agent-ready` CLI, v1 schema, diagnostic registry, action, and npm package are unchanged.
+
+## Documents
+
+- [AR-B00 baseline evidence](AR-B00-baseline-evidence.md) — exact repository state, quality-gate outputs, pins, protection policy, and observed documentation drift.
+- [Workstream register](workstream-register.md) — dependency-aware milestones, work packages, decision/risk registers, and upstream blocker ledger.
+- [ADR-0054](../../decisions/0054-blood-native-experimental-assurance-core.md) — contained Blood-native experimental core, separate binary, v1 freeze.
+- [ADR-0055](../../decisions/0055-assurance-format-versioning-and-canonical-integrity.md) — versioned language-independent formats, canonical JSON/NDJSON + CAS, unsigned local integrity.
+- [ADR-0056](../../decisions/0056-blood-toolchain-pin-and-capability-qualification.md) — toolchain pins and runnable capability probes.
+
+## Boundaries
+
+- **Frozen v1:** `src/`, `schemas/v1/`, v1 commands, diagnostics, exit codes, golden fixtures, `action.yml`, `package.json` runtime dependencies.
+- **Experimental subtree:** `experimental/blood/` (native package and tests) and this `docs/vnext/blood/` directory.
+- **Offline core:** no network, no LLM, no API keys or ambient credentials; integrations are quarantined with one-way dependencies and require their own ADRs.
+- **Honest claims:** capture completeness, evidence integrity, enforcement, assurance level, and outcome correctness are reported separately; `INCONCLUSIVE` is never a pass.
