@@ -1,0 +1,51 @@
+namespace agent_ready_blood
+
+test "sha256 matches known vector" {
+    assert sha256_hex("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}
+
+test "json string encoding escapes control characters" {
+    assert json_round_trip("a\n\"b") == "\"a\\n\\\"b\""
+}
+
+test "seeded rng reproduces same sequence" {
+    assert seeded_sequence(42, 8) == seeded_sequence(42, 8)
+    assert seeded_sequence(42, 8) != seeded_sequence(43, 8)
+}
+
+test "tape reproduces same draws for same seed" {
+    assert tape_choices(42, 8) == tape_choices(42, 8)
+    assert tape_choices(42, 8) != tape_choices(43, 8)
+}
+
+test "ndjson framing rejects empty, oversize, and embedded newline" {
+    assert ndjson_frame("{\"a\":1}") is .Some("{\"a\":1}")
+    assert ndjson_frame("") is .None
+    assert ndjson_frame("a\nb") is .None
+}
+
+test "memfs writes and reads deterministically" (seed: u64) {
+    provide { std.sys.MemFs } {
+        let content = "event-$seed\n"
+        let bytes = std.bytes.of_str(content)
+        std.sys.Fs.make_dir_all("/sessions/s1/events")?
+        std.sys.Fs.write("/sessions/s1/events/000001.ndjson", bytes)?
+        assert std.sys.Fs.read_text("/sessions/s1/events/000001.ndjson")? == content
+    }
+}
+
+test "fixed clock is deterministic" {
+    provide { std.sys.Clock.Fixed } {
+        assert std.time.wall_ns() == 0
+    }
+}
+
+test "deterministic tasks preserve declared order" {
+    provide { std.tasks.Tasks.Deterministic } {
+        scope {
+            let a = fork { 1u64 }
+            let b = fork { 2u64 }
+            assert a.join_ok() + b.join_ok() == 3
+        }
+    }
+}

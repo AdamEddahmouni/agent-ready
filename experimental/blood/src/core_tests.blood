@@ -1,0 +1,72 @@
+namespace agent_ready_blood
+
+test "canonical vector matches independent sha256 oracle" {
+    let out = normalize_event_line(VECTOR_INPUT)?
+    assert out == "$VECTOR_DIGEST $VECTOR_CANONICAL"
+    assert normalize_event_line(VECTOR_INPUT)? == out
+}
+
+test "duplicate object keys are rejected" {
+    let bad = r#"{"schema":"agent-ready.event/0.1","schema":"agent-ready.event/0.1"}"#
+    let reason = try {
+        let _ = normalize_event_line(bad)?
+        "accepted"
+    } catch {
+        agent_ready_blood.InvalidEvent { reason } => reason
+    }
+    assert reason == "duplicate-key"
+}
+
+test "non-canonical numbers are rejected" {
+    let bad = r#"{"schema":"agent-ready.event/0.1","sequence":042}"#
+    assert try {
+        let _ = normalize_event_line(bad)?
+        false
+    } catch {
+        agent_ready_blood.InvalidEvent { reason } => reason == "json-parse"
+    }
+    let frac = r#"{"schema":"agent-ready.event/0.1","sequence":1.5}"#
+    let frac_reason = try {
+        let _ = normalize_event_line(frac)?
+        "accepted"
+    } catch {
+        agent_ready_blood.InvalidEvent { reason } => reason
+    }
+    assert frac_reason == "non-canonical-number"
+}
+
+test "invalid IDs and missing required fields are rejected" {
+    let bad_id = r#"{"schema":"agent-ready.event/0.1","session_id":"../escape","event_id":"E-1","sequence":1,"source_sequence":1,"actor_id":"a","observer_id":"o","kind":"session.created","causes":[],"logical_time":0,"observed_time":null,"origin":"observed","redaction":"none","payload":{}}"#
+    assert try {
+        let _ = normalize_event_line(bad_id)?
+        false
+    } catch {
+        agent_ready_blood.InvalidEvent { reason } => reason == "invalid-id"
+    }
+    let missing = r#"{"schema":"agent-ready.event/0.1"}"#
+    assert try {
+        let _ = normalize_event_line(missing)?
+        false
+    } catch {
+        agent_ready_blood.InvalidEvent { reason } => reason == "missing-field"
+    }
+}
+
+test "canonical encoding is idempotent over seeded payloads" (seed: u64) {
+    verify.property(seed: seed, trials: 40) { mut t =>
+        let label = t.pick(8)
+        let value = t.pick(1000)
+        let text = "{\"payload\":{\"z\":$value,\"a\":$label},\"schema\":\"agent-ready.event/0.1\",\"session_id\":\"S\",\"event_id\":\"E\",\"sequence\":1,\"source_sequence\":1,\"actor_id\":\"a\",\"observer_id\":\"o\",\"kind\":\"check.result\",\"causes\":[],\"logical_time\":0,\"observed_time\":null,\"origin\":\"observed\",\"redaction\":\"none\"}"
+        let once = normalize_event_line(text) catch {
+            agent_ready_blood.InvalidEvent { .. } => return false
+        }
+        let parts = once.split(" ")
+        let doc = std.json.Doc.parse(parts[1]) catch {
+            std.json.Bad { .. } => return false
+        }
+        let twice = canonical_node(doc.root(), 0u64) catch {
+            agent_ready_blood.InvalidEvent { .. } => return false
+        }
+        twice == parts[1]
+    }
+}

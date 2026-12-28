@@ -1,0 +1,87 @@
+namespace agent_ready_blood
+
+pub const MAX_STREAM_LINES: u64 = 10000u64
+
+pub fn doctor() -> str {
+    r#"{"name":"agent-ready-blood","status":"experimental","toolchain":"blood 0.0.26 (#2be6ca2d)","std_store":"std-store-0.0.26-99ce75448415","package_capabilities":[".Stdio",".Env"],"offline_core":true,"network":false,"model":false,"crypto_status":"unaudited-pre-alpha-digest-only","event_schema":"agent-ready.event/0.1"}"#
+}
+
+pub fn normalized_lines(text: str) -> Vec<str> fails { InvalidEvent } {
+    let lines = text.split("\n")
+    if lines.len() > MAX_STREAM_LINES + 1u64 {
+        fail InvalidEvent { reason: "too-many-lines" }
+    }
+    let out: Vec<str> = Vec.new()
+    for i in 0..lines.len() {
+        let line = lines[i]
+        if line.len() == 0 {
+            continue
+        }
+        out.push(normalize_event_line(line)?)
+    }
+    out
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    let args = std.os.args()
+    if args.len() < 1 {
+        std.sys.Stdio.eprintln("usage: agent-ready-blood <doctor|normalize>")
+        return 2u8
+    }
+    // Blood's std.os.args() starts at the first user argument, not argv0.
+    let command = args[0]
+    if command == "doctor" {
+        std.sys.Stdio.write_out("${doctor()}\n")?
+        return 0u8
+    }
+    if command == "probe" {
+        std.sys.Stdio.write_out("${run_probes()}\n")?
+        return 0u8
+    }
+    if command == "normalize" {
+        let input = std.sys.Stdio.read_all_bytes(67108864u64) catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("normalize: failed to read stdin")
+                return 1u8
+            }
+        }
+        let text = std.bytes.to_str(input.view_of()) catch {
+            std.Malformed { .. } => {
+                std.sys.Stdio.eprintln("normalize: stdin is not valid UTF-8")
+                return 1u8
+            }
+        }
+        let out = normalized_lines(text) catch {
+            agent_ready_blood.InvalidEvent { reason } => {
+                std.sys.Stdio.eprintln("normalize: invalid event: $reason")
+                return 1u8
+            }
+        }
+        for i in 0..out.len() {
+            std.sys.Stdio.write_out("${out[i]}\n")?
+        }
+        return 0u8
+    }
+    std.sys.Stdio.eprintln("unknown command: $command")
+    2u8
+}
+
+test "doctor output is valid deterministic json" {
+    let doc = std.json.Doc.parse(doctor())?
+    assert doc.root().get("offline_core") is .Some(v) && v.as_bool() is .Some(true)
+}
+
+test "normalize_stream preserves order and rejects malformed lines" {
+    let input = "${VECTOR_INPUT}\n${VECTOR_INPUT}\n"
+    let out = normalized_lines(input)?
+    assert out.len() == 2
+    assert out[0] == "$VECTOR_DIGEST $VECTOR_CANONICAL"
+    assert out[1] == out[0]
+    let bad = "${VECTOR_INPUT}\nnot-json\n"
+    assert try {
+        let _ = normalized_lines(bad)?
+        false
+    } catch {
+        agent_ready_blood.InvalidEvent { reason } => reason == "json-parse"
+    }
+}
