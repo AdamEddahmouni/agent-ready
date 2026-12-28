@@ -1,6 +1,6 @@
 # Agent-Ready Blood-native assurance workstream
 
-Experimental, local-first, offline core for agent flight recording, deterministic replay, and independent verification. Proposed by the [Blood Master Roadmap](../../../Agent-Ready-Blood-Master-Roadmap.md); governed by [ADR-0054](../../decisions/0054-blood-native-experimental-assurance-core.md), [ADR-0055](../../decisions/0055-assurance-format-versioning-and-canonical-integrity.md), and [ADR-0056](../../decisions/0056-blood-toolchain-pin-and-capability-qualification.md), under the permanent constraints of [ADR-0042](../../decisions/0042-v1-freeze-and-parallel-vnext-surface.md) and [ADR-0043](../../decisions/0043-core-posture-and-integration-quarantine.md).
+Experimental, local-first, offline core for agent flight recording, deterministic replay, and independent verification. Proposed by the [Blood Master Roadmap](AGENT-READY-BLOOD-MASTER-ROADMAP.md); governed by [ADR-0054](../../decisions/0054-blood-native-experimental-assurance-core.md), [ADR-0055](../../decisions/0055-assurance-format-versioning-and-canonical-integrity.md), and [ADR-0056](../../decisions/0056-blood-toolchain-pin-and-capability-qualification.md), under the permanent constraints of [ADR-0042](../../decisions/0042-v1-freeze-and-parallel-vnext-surface.md) and [ADR-0043](../../decisions/0043-core-posture-and-integration-quarantine.md).
 
 **Status:** AR-B00 baseline established; no experimental native code shipped yet. The stable `agent-ready` CLI, v1 schema, diagnostic registry, action, and npm package are unchanged.
 

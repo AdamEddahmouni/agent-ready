@@ -3,6 +3,13 @@
 Date: 2026-12-28 · Status: measured baseline for the Blood-native assurance workstream
 Owner: Adam Eddahmouni · Roadmap source: `Agent-Ready-Blood-Master-Roadmap.md`
 
+Archived verbatim (Prettier whitespace-only formatting applied) at
+[AGENT-READY-BLOOD-MASTER-ROADMAP.md](AGENT-READY-BLOOD-MASTER-ROADMAP.md).
+Original attachment SHA-256:
+`AA5DF5CCD231D8ABDD176C941025C7CB96B433831F8BD1A78C4DF239897D93C5`;
+formatted copy SHA-256:
+`938E3786F4665FA1228A7B5FDEBE7DBED3BC225014F6A65884065321EFD0BFF1`.
+
 > This record reports commands actually executed and their observed output. It is a
 > baseline, not a claim about untested platforms or future capabilities.
 

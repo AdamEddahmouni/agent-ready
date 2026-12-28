@@ -6,7 +6,7 @@ Proposed (AR-B00; maintainer decision D01/D02/D03 — implementation begins in a
 
 ## Context
 
-The [Blood Master Roadmap](../../Agent-Ready-Blood-Master-Roadmap.md) calls for a vendor-neutral flight recorder and deterministic verification engine for autonomous coding agents, implemented natively in Blood. The shipped Agent-Ready project (`0.7.0`) is a stable TypeScript CLI with a frozen v1 contract, eleven frozen v1 commands plus `discover`/`twin`, 78 diagnostic codes, versioned adapter-output corpora, a reusable GitHub Action, and an npm package.
+The [Blood Master Roadmap](../vnext/blood/AGENT-READY-BLOOD-MASTER-ROADMAP.md) calls for a vendor-neutral flight recorder and deterministic verification engine for autonomous coding agents, implemented natively in Blood. The shipped Agent-Ready project (`0.7.0`) is a stable TypeScript CLI with a frozen v1 contract, eleven frozen v1 commands plus `discover`/`twin`, 78 diagnostic codes, versioned adapter-output corpora, a reusable GitHub Action, and an npm package.
 
 [ADR-0042](0042-v1-freeze-and-parallel-vnext-surface.md) freezes the v1 public shape and forbids an ad hoc monorepo conversion or workspace split. [ADR-0043](0043-core-posture-and-integration-quarantine.md) requires a permanent offline, no-network, no-LLM, API-key-free deterministic core and quarantines integrations behind one-way dependencies and separate ADRs. [ADR-0041](0041-vnext-autonomous-software-evolution.md) establishes that proposal authority is not certification authority.
 

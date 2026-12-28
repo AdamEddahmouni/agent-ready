@@ -1,6 +1,6 @@
 # Blood-native assurance workstream: dependency-aware register
 
-Status: AR-B00 baseline plan (2026-12-28). Derived from the [Blood Master Roadmap](../../../Agent-Ready-Blood-Master-Roadmap.md) §§12–14, 18–19. Gates are executable evidence, not narrative claims; items move to `done` only when the stated commands and outputs are recorded in `docs/vnext/blood/evidence/`.
+Status: AR-B00 baseline plan (2026-12-28). Derived from the [Blood Master Roadmap](AGENT-READY-BLOOD-MASTER-ROADMAP.md) §§12–14, 18–19. Gates are executable evidence, not narrative claims; items move to `done` only when the stated commands and outputs are recorded in `docs/vnext/blood/evidence/`.
 
 ## Critical path
 
