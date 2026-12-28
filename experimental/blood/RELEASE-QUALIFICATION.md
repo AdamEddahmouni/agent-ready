@@ -18,7 +18,7 @@ Date: 2026-12-28 · Status: **preview qualification only — no public tag, rele
 | License                 | Apache-2.0 (inherited from repository root)                                                                                                       |
 | Qualified host          | Windows_NT 10.0.26300.0 X64 (~16 GiB RAM)                                                                                                         |
 
-Binary SHA-256 (built from this tree with pinned toolchain): `cb0f929dc882bbb2e098b312c373a25cab0037118c2851fdf14470e3947c100f` (recompute with `Get-FileHash`; treat as a measured build artifact, not a published release checksum).
+Binary SHA-256 is **not pinned**: independent review observed differing binary hashes across rebuilds from identical pinned sources with Blood 0.0.26 on this host. Recompute `Get-FileHash dist/agent-ready-blood.exe` for each local build; treat the executable as a reproducible-source, non-reproducible-binary preview until compiler build reproducibility is qualified upstream.
 
 ## Format versions and compatibility policy
 
@@ -28,7 +28,7 @@ Binary SHA-256 (built from this tree with pinned toolchain): `cb0f929dc882bbb2e0
 
 Command: `powershell -File experimental/blood/scripts/cleanroom.ps1`
 
-Observed: all steps `0` except `verify` = `3` (`INCONCLUSIVE`, honest capture-gated outcome); `normalize_matches`, `replay_matches`, `verify_matches`, `receipt_matches`, `manifest_byte_exact` all `true`; `distinct_replay_outputs_20 = 1`; `secret_canary_hits = 0`. Reproduced manifest byte-identical to `compatibility/assurance/v0/demo-bundle/manifest.json`.
+Observed: all steps `0` except `verify` = `3` and `receipt_verify` = `3` (`INCONCLUSIVE`, honest capture-gated outcome; receipt integrity `PASS`); `normalize_matches`, `replay_matches`, `verify_matches`, `receipt_matches`, `manifest_byte_exact` all `true`; `distinct_replay_outputs_20 = 1`; `secret_canary_hits = 0`. Reproduced manifest byte-identical to `compatibility/assurance/v0/demo-bundle/manifest.json`.
 
 Measured performance on qualified host (sample, not a guarantee):
 

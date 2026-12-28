@@ -155,19 +155,69 @@ pub fn canonical_node(n: std.json.DocNode, depth: u64) -> str fails { InvalidEve
     fail InvalidEvent { reason: "unknown-json-kind" }
 }
 
-/// Validate the required envelope fields of `agent-ready.event/0.1` and return canonical bytes.
+pub const EVENT_KINDS: [str; 16] = [
+    "session.created",
+    "session.failed",
+    "session.cancelled",
+    "session.completed",
+    "capture.gap",
+    "policy.loaded",
+    "approval.requested",
+    "approval.granted",
+    "approval.denied",
+    "approval.revoked",
+    "tool.requested",
+    "tool.completed",
+    "tool.failed",
+    "tool.timeout",
+    "file.mutation_observed",
+    "check.result",
+]
+
+priv fn contains_str(list: [str; 16], want: str) -> bool {
+    for i in 0..16 {
+        if list[i] == want {
+            return true
+        }
+    }
+    false
+}
+
+priv fn valid_digest_or_null(node: std.json.DocNode) -> bool {
+    if node.is_null() {
+        return true
+    }
+    if !node.is_str() {
+        return false
+    }
+    let text = node.as_str() ?? ""
+    if !text.starts_with("sha256:") || text.len() != 71u64 {
+        return false
+    }
+    let hex = text[7u64..71u64]
+    for i in 0..64u64 {
+        let c = hex.byte(i)
+        if !((c >= 48 && c <= 57) || (c >= 97 && c <= 102)) {
+            return false
+        }
+    }
+    true
+}
+
+/// Strict validation of `agent-ready.event/0.1`: envelope fields, enums, bounds,
+/// causal IDs, digest syntax, and required per-kind payload fields.
 pub fn validate_envelope(root: std.json.DocNode) -> str fails { InvalidEvent } {
     if !root.is_object() {
         fail InvalidEvent { reason: "envelope-not-object" }
     }
-    if root.len() > 16 {
+    if root.len() > 15u64 {
         fail InvalidEvent { reason: "envelope-unknown-field" }
     }
     // Structural canonicalization first: rejects duplicate keys, non-integer numbers,
     // depth/size violations before semantic field checks.
     let _ = canonical_node(root, 0u64)?
-    if root.get("schema") is .Some(s) && s.as_str() is .Some(v) && v == "agent-ready.event/0.1" {
-    } else {
+    let schema = root.get("schema")
+    if !(schema is .Some(s) && s.is_str() && (s.as_str() ?? "") == "agent-ready.event/0.1") {
         fail InvalidEvent { reason: "unsupported-schema" }
     }
     let required: [str; 14] = [
@@ -186,16 +236,49 @@ pub fn validate_envelope(root: std.json.DocNode) -> str fails { InvalidEvent } {
         "redaction",
         "payload",
     ]
+    let allowed_envelope: [str; 15] = [
+        "actor_id",
+        "causes",
+        "correlation_id",
+        "event_id",
+        "kind",
+        "logical_time",
+        "observed_time",
+        "observer_id",
+        "origin",
+        "payload",
+        "redaction",
+        "schema",
+        "sequence",
+        "session_id",
+        "source_sequence",
+    ]
+    let it = root.fields()
+    loop {
+        let next = it.next(root)
+        if next is .Some(field) {
+            let key = field.key_str()
+            let known = false
+            for a in 0..15 {
+                if allowed_envelope[a] == key {
+                    known = true
+                }
+            }
+            if !known {
+                fail InvalidEvent { reason: "envelope-unknown-field" }
+            }
+            continue
+        }
+        break
+    }
     for i in 0..14 {
-        let key = required[i]
-        if root.get(key) is .None {
+        if root.get(required[i]) is .None {
             fail InvalidEvent { reason: "missing-field" }
         }
     }
     let id_fields: [str; 5] = ["session_id", "event_id", "actor_id", "observer_id", "correlation_id"]
     for i in 0..5 {
-        let field = id_fields[i]
-        let node = root.get(field)
+        let node = root.get(id_fields[i])
         if node is .Some(v) {
             if !v.is_str() {
                 fail InvalidEvent { reason: "id-not-string" }
@@ -205,21 +288,102 @@ pub fn validate_envelope(root: std.json.DocNode) -> str fails { InvalidEvent } {
             }
         }
     }
-    let uint_fields: [str; 3] = ["sequence", "source_sequence", "logical_time"]
-    for i in 0..3 {
-        let field = uint_fields[i]
-        let node = root.get(field)
-        if node is .Some(v) {
-            let _ = canonical_number(v)?
-        }
+    let sequence = root.get("sequence")
+    let source_sequence = root.get("source_sequence")
+    let logical_time = root.get("logical_time")
+    if sequence is .Some(v) && (v.as_u64() ?? 0u64) < 1u64 {
+        fail InvalidEvent { reason: "invalid-sequence" }
+    }
+    if source_sequence is .Some(v) && (v.as_u64() ?? 0u64) < 1u64 {
+        fail InvalidEvent { reason: "invalid-source-sequence" }
+    }
+    if logical_time is .Some(v) {
+        let _ = canonical_number(v)?
+    }
+    let observed = root.get("observed_time")
+    if observed is .Some(v) && !v.is_null() {
+        let _ = canonical_number(v)?
+    }
+    let origin = root.get("origin")
+    if !(origin is .Some(v) && v.is_str() && {
+        let o = v.as_str() ?? ""
+        o == "mediated" || o == "observed" || o == "imported" || o == "derived"
+    }) {
+        fail InvalidEvent { reason: "invalid-origin" }
+    }
+    let redaction = root.get("redaction")
+    if !(redaction is .Some(v) && v.is_str() && {
+        let r = v.as_str() ?? ""
+        r == "none" || r == "metadata-only" || r == "redacted" || r == "unavailable"
+    }) {
+        fail InvalidEvent { reason: "invalid-redaction" }
+    }
+    let kind = ""
+    let kind_node = root.get("kind")
+    if !(kind_node is .Some(k) && k.is_str() && contains_str(EVENT_KINDS, k.as_str() ?? "")) {
+        fail InvalidEvent { reason: "invalid-kind" }
+    }
+    if kind_node is .Some(k) {
+        kind = k.as_str() ?? ""
     }
     let causes = root.get("causes")
-    if causes is .Some(v) && !v.is_array() {
-        fail InvalidEvent { reason: "causes-not-array" }
+    if causes is .Some(v) {
+        if !v.is_array() || v.len() > 16u64 {
+            fail InvalidEvent { reason: "causes-not-array" }
+        }
+        for j in 0..v.len() {
+            let item = v.at(j)
+            if item is .Some(c) && (!c.is_str() || !is_valid_id(c.as_str() ?? "")) {
+                fail InvalidEvent { reason: "invalid-cause-id" }
+            }
+        }
     }
+    let p = root
     let payload = root.get("payload")
-    if payload is .Some(v) && !v.is_object() {
+    if payload is .Some(pn) && pn.is_object() {
+        p = pn
+    } else {
         fail InvalidEvent { reason: "payload-not-object" }
+    }
+    let digest_fields: [str; 7] = [
+        "contract_digest",
+        "policy_digest",
+        "request_ref",
+        "result_ref",
+        "before_digest",
+        "after_digest",
+        "subject_digest",
+    ]
+    for i in 0..7 {
+        let node = p.get(digest_fields[i])
+        if node is .Some(v) && !valid_digest_or_null(v) {
+            fail InvalidEvent { reason: "invalid-digest" }
+        }
+    }
+    // Required payload fields per kind (spec event-0.1.md).
+    let key = if kind == "session.created" {
+        "adapter_id"
+    } else if kind == "session.failed" || kind == "session.cancelled" || kind == "session.completed" || kind == "capture.gap" {
+        "reason"
+    } else if kind == "policy.loaded" {
+        "ruleset_version"
+    } else if kind == "approval.requested" || kind == "approval.granted" || kind == "approval.denied" || kind == "approval.revoked" {
+        "grant_id"
+    } else if kind == "tool.requested" || kind == "tool.completed" || kind == "tool.failed" || kind == "tool.timeout" {
+        "tool"
+    } else if kind == "file.mutation_observed" {
+        "path"
+    } else {
+        "verifier_id"
+    }
+    if p.get(key) is .None {
+        fail InvalidEvent { reason: "missing-payload-field" }
+    }
+    if kind == "tool.completed" && (p.get("result_ref") is .None || p.get("outcome") is .None) {
+        fail InvalidEvent { reason: "missing-payload-field" }
+    }
+    if (kind == "tool.failed" || kind == "tool.timeout") && p.get("reason") is .None {
+        fail InvalidEvent { reason: "missing-payload-field" }
     }
     let canonical = canonical_node(root, 0u64)?
     canonical

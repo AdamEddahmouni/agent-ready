@@ -141,10 +141,8 @@ const receiptText = read(join(corpus, "expected-receipt.json")).trim();
 const receipt = JSON.parse(receiptText);
 const bodyStart = receiptText.indexOf('"body":');
 check(bodyStart >= 0, "receipt missing body");
-const bodyRaw = receiptText
-  .slice(bodyStart + '"body":'.length)
-  .trim()
-  .replace(/\}$/, "");
+const digestStart = receiptText.indexOf(',"receipt_digest":');
+const bodyRaw = receiptText.slice(bodyStart + '"body":'.length, digestStart).trim();
 check(`sha256:${sha256(bodyRaw)}` === receipt.receipt_digest, "receipt body digest mismatch");
 check(
   receipt.body.verdict === "INCONCLUSIVE",

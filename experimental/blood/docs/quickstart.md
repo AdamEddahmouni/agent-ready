@@ -40,7 +40,7 @@ experimental\blood\dist\agent-ready-blood.exe verify <bundle-dir> --receipt-out 
 experimental\blood\dist\agent-ready-blood.exe receipt verify receipt.json --bundle <bundle-dir>
 ```
 
-`verify` returns exit `3` (`INCONCLUSIVE`) on capture-level-0 synthetic evidence because enforcement clauses require mediated or independent filesystem observation. `receipt verify` independently recomputes the verdict from the clean bundle and returns `0` (`PASS` integrity).
+`verify` returns exit `3` (`INCONCLUSIVE`) on capture-level-0 synthetic evidence because enforcement clauses require event-level mediated or independent filesystem observation. `receipt verify` returns exit `3` with `"receipt_integrity":"PASS"` and `"assurance_verdict":"INCONCLUSIVE"`, distinguishing receipt integrity from the assurance outcome.
 
 ## Inspect the compatibility corpus
 

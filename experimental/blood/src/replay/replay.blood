@@ -56,6 +56,50 @@ pub fn replay_segment(segment_text: str, start_logical: u64, budget: u64) -> Rep
     make_result(world.verdict.clone(), world.divergence_reason.clone(), world.first_divergence_line, processed, world)
 }
 
+/// Strict replay bound to a sealed bundle manifest. Never passes on an incomplete
+/// or missing manifest, mismatched event count, or mismatched chain root.
+pub fn replay_bundle(segment_text: str, manifest_json: str, budget: u64) -> ReplayResult {
+    let base = agent_ready_blood.world.initial_world(0u64, budget)
+    let mdoc = std.json.Doc.parse(manifest_json) catch {
+        std.json.Bad { .. } => return make_result("INCONCLUSIVE", "manifest-json", 0u64, 0u64, base)
+    }
+    let mroot = mdoc.root()
+    let schema = mroot.get("schema")
+    if !(schema is .Some(s) && s.is_str() && (s.as_str() ?? "") == "agent-ready.bundle/0.1") {
+        return make_result("INCONCLUSIVE", "unsupported-bundle-schema", 0u64, 0u64, base)
+    }
+    let status = mroot.get("status")
+    if !(status is .Some(st) && st.is_str() && (st.as_str() ?? "") == "sealed") {
+        return make_result("INCONCLUSIVE", "status-incomplete", 0u64, 0u64, base)
+    }
+    let lines = agent_ready_blood.recorder.split_segment(segment_text) catch {
+        agent_ready_blood.recorder.RecorderError { reason } =>
+            return make_result("INCONCLUSIVE", reason, 0u64, 0u64, base)
+    }
+    let declared_count = mroot.get("event_count")
+    let count = 0u64
+    if declared_count is .Some(c) {
+        count = c.as_u64() ?? 0u64
+    }
+    if lines.len() != count {
+        return make_result("INCONCLUSIVE", "event-count-mismatch", 0u64, lines.len(), base)
+    }
+    let result = replay_segment(segment_text, 0u64, budget)
+    if result.verdict != "PASS" {
+        return result
+    }
+    let last = lines[lines.len() - 1u64].split(" ")
+    let declared_root = ""
+    let root_node = mroot.get("root_digest")
+    if root_node is .Some(r) && r.is_str() {
+        declared_root = r.as_str() ?? ""
+    }
+    if last.len() != 3u64 || last[1] != declared_root {
+        return make_result("INCONCLUSIVE", "root-digest-mismatch", lines.len(), lines.len(), base)
+    }
+    result
+}
+
 /// Build a hash-linked segment from canonical event lines (pure).
 pub fn segment_from_events(events: Vec<str>) -> str fails { agent_ready_blood.InvalidEvent, agent_ready_blood.recorder.RecorderError } {
     let out = ""
