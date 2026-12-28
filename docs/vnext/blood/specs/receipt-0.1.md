@@ -10,18 +10,20 @@ An unsigned, locally verifiable integrity receipt binds a deterministic verdict 
 
 `unique-event-ids`, `monotone-sequence`, `valid-causality`, `evidence-integrity`, `capture-completeness`, `required-oracle`, `budget-respected`, `retry-bounded`, `approval-before-effect`, `protected-path-intact`.
 
-Each outcome carries `id`, `verdict`, `reason`, `line`, `observation` (`trace_structure`, `bundle_integrity`, `independent_fixture_oracle`, `mediated`, `independent_fs`), and `evidence_ref`. Structural and integrity clauses are decidable from the bundle. Enforcement clauses require capture level ≥ 2 (mediated or independent filesystem observation) and yield `INCONCLUSIVE` with `insufficient-capture-level-0` on synthetic fixtures — absence of observation is never a pass.
+Each outcome carries `id`, `verdict`, `reason`, `line`, `observation` (`trace_structure`, `bundle_integrity`, `independent_fixture_oracle`, `mediated`, `independent_fs`), and `evidence_ref`. Structural and integrity clauses are decidable from the bundle. Enforcement clauses require event-level evidence (mediated `approval.granted` before mediated `tool.requested`; `file.mutation_observed` with `evidence: independent_fs`), never a manifest integer alone. Synthetic imported evidence yields `INCONCLUSIVE` (`insufficient-mediated-observation`, `insufficient-independent-fs`), and a claimed `capture_level >= 2` without supporting events yields `capture-level-claim-unsupported` — absence of observation is never a pass.
 
 Aggregate gate: `ERROR` > `FAIL` > `INCONCLUSIVE`/unauthorized `SKIPPED` > `PASS`. Any required non-passing clause prevents a passing overall verdict.
 
 ## Receipt body (canonical UTF-8 JSON, sorted keys)
 
-Fields: `assurance_profile`, `base_digest`, `candidate_digest`, `checks`, `limitations`, `outcomes_digest`, `policy_digest`, `profile_digest`, `receipt_schema`, `session_digest`, `session_id`, `signature` (always `null` in 0.1), `verifier_digest`, `verifier_id`, `verifier_independence`, `verdict`.
+Fields (canonical key order): `assurance_profile`, `base_digest`, `candidate_digest`, `checks`, `limitations`, `outcomes_digest`, `policy_digest`, `profile_digest`, `receipt_schema`, `session_digest`, `session_id`, `signature` (always `null` in 0.1), `verdict`, `verifier_digest`, `verifier_id`, `verifier_independence`.
 
-The receipt wrapper is `{"receipt_digest":"sha256:<hex>","body":<canonical body bytes>}`, where `receipt_digest = sha256:<hex>` over the exact canonical body bytes. `verifier_independence` for this v0 fixture oracle is `same-producer-fixture-oracle`; no independent human or external verifier is claimed.
+The receipt wrapper is `{"body":<canonical body bytes>,"receipt_digest":"sha256:<hex>"}`, where `receipt_digest = sha256:<hex>` over the exact canonical body bytes. `verifier_independence` for this v0 fixture oracle is `same-producer-fixture-oracle`; no independent human or external verifier is claimed.
 
 ## Independent recheck
 
-`agent-ready-blood receipt verify <receipt-file> --bundle <dir> [--candidate <digest>] [--policy <digest>] [--budget <n>]` recomputes the body digest, checks all bound digests (`RECEIPT_CANDIDATE_MISMATCH`, `RECEIPT_POLICY_MISMATCH`, `RECEIPT_VERIFIER_MISMATCH`), and recomputes the assertion outcomes and verdict from the clean bundle (`RECEIPT_OUTCOMES_MISMATCH`, `RECEIPT_VERDICT_MISMATCH`, `RECEIPT_SESSION_MISMATCH`). A forged body or changed input is `INVALID`; no producer prose is trusted.
+`agent-ready-blood receipt verify <receipt-file> --bundle <dir> [--candidate <digest>] [--policy <digest>] [--verifier <digest>] [--budget <n>]` verifies the body digest and canonical encoding, checks **every** body field against the clean bundle and fixed profile (including `checks`, `limitations`, `base_digest`, `profile_digest`, `signature`, `assurance_profile`, `receipt_schema`, `session_id`, `verifier_id`, `verifier_independence`), and recomputes outcomes and assurance verdict (`RECEIPT_*_MISMATCH`, `receipt-digest-mismatch`, `receipt-body-not-canonical`).
+
+The output separates `receipt_integrity` (`PASS`/`INVALID`) from `assurance_verdict` (the recomputed assurance outcome). Exit `0` only when integrity passes **and** the recomputed assurance verdict is `PASS`; exit `3` when integrity passes but assurance is `INCONCLUSIVE`/`CANCELLED`; exit `1` on invalid receipt or `FAIL`/`ERROR`. A forged body or changed input is `INVALID`; no producer prose is trusted.
 
 Legacy `agent-ready verify --execute --record` output may be imported only as `legacy`/`self-reported` evidence; it is never promoted to independent verification.

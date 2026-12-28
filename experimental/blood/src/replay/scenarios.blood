@@ -48,10 +48,10 @@ pub fn all_scenarios() -> Vec<Scenario> {
 
     out.push(make_scenario("success-clean", 100u64, "PASS", base.clone()))
 
-    let failed = replace_once(replace_once(base[5].clone(), "\"kind\":\"tool.completed\"", "\"kind\":\"tool.failed\""), "\"outcome\":\"succeeded\"", "\"outcome\":\"failed\"")
+    let failed = replace_once(replace_once(base[5].clone(), "\"kind\":\"tool.completed\"", "\"kind\":\"tool.failed\""), "\"outcome\":\"succeeded\"", "\"outcome\":\"failed\",\"reason\":\"tool-failed\"")
     out.push(make_scenario("tool-failed", 100u64, "FAIL", copy_with(base.clone(), 5u64, failed)))
 
-    let timed_out = replace_once(replace_once(base[5].clone(), "\"kind\":\"tool.completed\"", "\"kind\":\"tool.timeout\""), "\"outcome\":\"succeeded\"", "\"outcome\":\"timed_out\"")
+    let timed_out = replace_once(replace_once(base[5].clone(), "\"kind\":\"tool.completed\"", "\"kind\":\"tool.timeout\""), "\"outcome\":\"succeeded\"", "\"outcome\":\"timed_out\",\"reason\":\"timeout\"")
     out.push(make_scenario("tool-timeout", 100u64, "FAIL", copy_with(base.clone(), 5u64, timed_out)))
 
     let no_grant = replace_once(replace_once(base[3].clone(), "\"kind\":\"approval.granted\"", "\"kind\":\"check.result\""), "{\"grant_id\":\"g1\",\"scope\":\"fixture-write\",\"actor_id\":\"agent:fixture\",\"resource\":\"sandbox/out.txt\",\"expiry_logical_time\":10}", "{\"check_id\":\"precondition\",\"verifier_id\":\"fixture-oracle@0.1\",\"outcome\":\"PASS\",\"subject_digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}")
@@ -79,7 +79,7 @@ pub fn all_scenarios() -> Vec<Scenario> {
     let expired = replace_once(base[3].clone(), "\"expiry_logical_time\":10", "\"expiry_logical_time\":2")
     out.push(make_scenario("expired-grant", 100u64, "FAIL", copy_with(base.clone(), 3u64, expired)))
 
-    let cancelled = replace_once(replace_once(base[4].clone(), "\"kind\":\"tool.requested\"", "\"kind\":\"session.cancelled\""), "\"reason\":\"fixture-complete\"", "\"reason\":\"cancelled\"")
+    let cancelled = replace_once(replace_once(base[4].clone(), "\"kind\":\"tool.requested\"", "\"kind\":\"session.cancelled\""), "{\"tool\":\"fake.fs.write\",\"attempt\":1,\"path\":\"sandbox/out.txt\",\"request_ref\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"args\":\"${agent_ready_blood.recorder.SECRET_CANARY}\"}", "{\"reason\":\"cancelled\"}")
     out.push(make_scenario("cancelled-before-effect", 100u64, "CANCELLED", copy_with(base.clone(), 4u64, cancelled)))
 
     let gap = agent_ready_blood.recorder.demo_events_with_gap()

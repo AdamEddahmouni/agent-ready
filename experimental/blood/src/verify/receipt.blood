@@ -2,6 +2,7 @@ namespace agent_ready_blood.verify
 
 // Unsigned, locally verifiable integrity receipt. No cryptographic signature or
 // independent custody claim; recomputation from a clean bundle is the check.
+// `receipt_integrity: PASS` is distinct from the recomputed `assurance_verdict`.
 
 priv fn field(node: std.json.DocNode, key: str) -> str {
     let f = node.get(key)
@@ -11,31 +12,31 @@ priv fn field(node: std.json.DocNode, key: str) -> str {
     ""
 }
 
-/// Canonical receipt body with keys in ascending UTF-8 order; `receipt_digest` excluded.
+/// Canonical receipt body with keys in ascending UTF-8 order; digest covers exact body bytes.
 pub fn receipt_body(result: SuiteResult, base: str, candidate: str, policy: str, verifier_digest: str, manifest_json: str) -> str fails { agent_ready_blood.InvalidEvent } {
     let mdoc = std.json.Doc.parse(manifest_json) catch {
         std.json.Bad { .. } => fail agent_ready_blood.InvalidEvent { reason: "manifest-json" }
     }
     let session_id = field(mdoc.root(), "session_id")
-    "{\"assurance_profile\":\"A1-integrity,A2-partial-replay\",\"base_digest\":\"$base\",\"candidate_digest\":\"$candidate\",\"checks\":${result.checks_json},\"limitations\":[\"unsigned local integrity only\",\"capture level 0 synthetic evidence\",\"no enforcement claim\",\"no cryptographic provenance\"],\"outcomes_digest\":\"${result.outcomes_digest}\",\"policy_digest\":\"$policy\",\"profile_digest\":\"${result.profile_digest}\",\"receipt_schema\":\"${SCHEMA}\",\"session_digest\":\"${result.session_digest}\",\"session_id\":\"$session_id\",\"signature\":null,\"verifier_digest\":\"$verifier_digest\",\"verifier_id\":\"${VERIFIER_ID}\",\"verifier_independence\":\"same-producer-fixture-oracle\",\"verdict\":\"${result.verdict}\"}"
+    "{\"assurance_profile\":\"$ASSURANCE_PROFILE\",\"base_digest\":\"$base\",\"candidate_digest\":\"$candidate\",\"checks\":${result.checks_json},\"limitations\":$LIMITATIONS,\"outcomes_digest\":\"${result.outcomes_digest}\",\"policy_digest\":\"$policy\",\"profile_digest\":\"${result.profile_digest}\",\"receipt_schema\":\"$SCHEMA\",\"session_digest\":\"${result.session_digest}\",\"session_id\":\"$session_id\",\"signature\":null,\"verdict\":\"${result.verdict}\",\"verifier_digest\":\"$verifier_digest\",\"verifier_id\":\"$VERIFIER_ID\",\"verifier_independence\":\"$VERIFIER_INDEPENDENCE\"}"
 }
 
 pub fn build_receipt(result: SuiteResult, base: str, candidate: str, policy: str, verifier_digest: str, manifest_json: str) -> str fails { agent_ready_blood.InvalidEvent } {
     let body = receipt_body(result, base, candidate, policy, verifier_digest, manifest_json)?
     let digest = "sha256:${agent_ready_blood.sha256_hex(body)}"
-    "{\"receipt_digest\":\"$digest\",\"body\":$body}"
+    "{\"body\":$body,\"receipt_digest\":\"$digest\"}"
 }
 
-/// Independent recheck: reject changed candidate, policy, verifier, manifest, checks, or verdict.
-pub fn verify_receipt(receipt_json: str, manifest_json: str, segment_text: str, candidate: str, policy: str, verifier_digest: str, budget: u64) -> str {
+/// Independent recheck: reject any forged body field, changed digest, or changed evidence.
+pub fn verify_receipt(receipt_json: str, manifest_json: str, segment_text: str, expected_base: str, candidate: str, policy: str, verifier_digest: str, budget: u64) -> str {
     let doc = std.json.Doc.parse(receipt_json) catch {
-        std.json.Bad { .. } => return r#"{"verdict":"ERROR","reason":"receipt-json"}"#
+        std.json.Bad { .. } => return r#"{"assurance_verdict":"ERROR","reason":"receipt-json","receipt_integrity":"INVALID"}"#
     }
     let root = doc.root()
     let claimed_digest = field(root, "receipt_digest")
     let body = root.get("body")
     if body is .None {
-        return r#"{"verdict":"ERROR","reason":"receipt-missing-body"}"#
+        return r#"{"assurance_verdict":"ERROR","reason":"receipt-missing-body","receipt_integrity":"INVALID"}"#
     }
     let bnode = root
     if body is .Some(actual_body) {
@@ -43,40 +44,106 @@ pub fn verify_receipt(receipt_json: str, manifest_json: str, segment_text: str, 
     }
     let parts = receipt_json.split("\"body\":")
     if parts.len() < 2u64 {
-        return r#"{"verdict":"ERROR","reason":"receipt-missing-body"}"#
+        return r#"{"assurance_verdict":"ERROR","reason":"receipt-missing-body","receipt_integrity":"INVALID"}"#
     }
-    let raw_part = parts[1].clone()
-    let trimmed = raw_part.trim()
-    let computed = ""
-    if trimmed.ends_with("}") {
-        computed = "sha256:${agent_ready_blood.sha256_hex(trimmed[0u64..trimmed.len() - 1u64])}"
-    } else {
-        computed = "sha256:${agent_ready_blood.sha256_hex(trimmed)}"
+    let tail_parts = parts[1].split(",\"receipt_digest\":")
+    if tail_parts.len() < 2u64 {
+        return r#"{"assurance_verdict":"ERROR","reason":"receipt-missing-digest-field","receipt_integrity":"INVALID"}"#
     }
+    let body_text = tail_parts[0].clone().trim().clone()
+    let computed = "sha256:${agent_ready_blood.sha256_hex(body_text)}"
     if computed != claimed_digest {
-        return r#"{"verdict":"INVALID","reason":"receipt-digest-mismatch"}"#
+        return r#"{"assurance_verdict":"ERROR","reason":"receipt-digest-mismatch","receipt_integrity":"INVALID"}"#
+    }
+    let canonical_body = canonical_of(bnode)
+    if canonical_body != body_text {
+        let d = ""
+        if canonical_body.len() != body_text.len() {
+            d = "len ${canonical_body.len()}!=${body_text.len()}"
+        } else {
+            for k in 0..canonical_body.len() {
+                if canonical_body.byte(k) != body_text.byte(k) {
+                    d = "at $k ${canonical_body.byte(k)}!=${body_text.byte(k)}"
+                    break
+                }
+            }
+        }
+        return "{\"assurance_verdict\":\"ERROR\",\"reason\":\"receipt-body-not-canonical:$d\",\"receipt_integrity\":\"INVALID\"}"
+    }
+    let checks_value = ""
+    let checks_node = bnode.get("checks")
+    if checks_node is .Some(cn) {
+        checks_value = canonical_of(cn)
+    }
+    let sig = bnode.get("signature")
+    if !(sig is .Some(s) && s.is_null()) {
+        return r#"{"assurance_verdict":"ERROR","reason":"RECEIPT_SIGNATURE_MISMATCH","receipt_integrity":"INVALID"}"#
+    }
+    if field(bnode, "receipt_schema") != SCHEMA {
+        return r#"{"assurance_verdict":"ERROR","reason":"RECEIPT_SCHEMA_MISMATCH","receipt_integrity":"INVALID"}"#
+    }
+    if field(bnode, "assurance_profile") != ASSURANCE_PROFILE {
+        return r#"{"assurance_verdict":"ERROR","reason":"RECEIPT_PROFILE_MISMATCH","receipt_integrity":"INVALID"}"#
+    }
+    let limitations_node = bnode.get("limitations")
+    let limitations_value = ""
+    if limitations_node is .Some(ln) {
+        limitations_value = canonical_of(ln)
+    }
+    if limitations_value != LIMITATIONS {
+        return r#"{"assurance_verdict":"ERROR","reason":"RECEIPT_LIMITATIONS_MISMATCH","receipt_integrity":"INVALID"}"#
+    }
+    if field(bnode, "verifier_id") != VERIFIER_ID || field(bnode, "verifier_independence") != VERIFIER_INDEPENDENCE {
+        return r#"{"assurance_verdict":"ERROR","reason":"RECEIPT_VERIFIER_ID_MISMATCH","receipt_integrity":"INVALID"}"#
+    }
+    let mdoc = std.json.Doc.parse(manifest_json) catch {
+        std.json.Bad { .. } => return r#"{"assurance_verdict":"ERROR","reason":"manifest-json","receipt_integrity":"INVALID"}"#
+    }
+    let mroot = mdoc.root()
+    let msid = mroot.get("session_id")
+    let session_id = ""
+    if msid is .Some(s) && s.is_str() {
+        session_id = s.as_str() ?? ""
+    }
+    if field(bnode, "session_id") != session_id {
+        return r#"{"assurance_verdict":"ERROR","reason":"RECEIPT_SESSION_ID_MISMATCH","receipt_integrity":"INVALID"}"#
+    }
+    if field(bnode, "base_digest") != expected_base {
+        return r#"{"assurance_verdict":"ERROR","reason":"RECEIPT_BASE_MISMATCH","receipt_integrity":"INVALID"}"#
     }
     let claimed_candidate = field(bnode, "candidate_digest")
     let claimed_policy = field(bnode, "policy_digest")
     let claimed_verifier = field(bnode, "verifier_digest")
     if claimed_candidate != candidate {
-        return r#"{"verdict":"INVALID","reason":"RECEIPT_CANDIDATE_MISMATCH"}"#
+        return r#"{"assurance_verdict":"ERROR","reason":"RECEIPT_CANDIDATE_MISMATCH","receipt_integrity":"INVALID"}"#
     }
     if claimed_policy != policy {
-        return r#"{"verdict":"INVALID","reason":"RECEIPT_POLICY_MISMATCH"}"#
+        return r#"{"assurance_verdict":"ERROR","reason":"RECEIPT_POLICY_MISMATCH","receipt_integrity":"INVALID"}"#
     }
     if claimed_verifier != verifier_digest {
-        return r#"{"verdict":"INVALID","reason":"RECEIPT_VERIFIER_MISMATCH"}"#
+        return r#"{"assurance_verdict":"ERROR","reason":"RECEIPT_VERIFIER_MISMATCH","receipt_integrity":"INVALID"}"#
     }
     let recomputed = evaluate_profile(segment_text, manifest_json, candidate, policy, verifier_digest, budget)
-    if recomputed.outcomes_digest != field(bnode, "outcomes_digest") {
-        return r#"{"verdict":"INVALID","reason":"RECEIPT_OUTCOMES_MISMATCH"}"#
+    if field(bnode, "profile_digest") != recomputed.profile_digest {
+        return r#"{"assurance_verdict":"ERROR","reason":"RECEIPT_PROFILE_DIGEST_MISMATCH","receipt_integrity":"INVALID"}"#
     }
-    if recomputed.verdict != field(bnode, "verdict") {
-        return r#"{"verdict":"INVALID","reason":"RECEIPT_VERDICT_MISMATCH"}"#
+    if field(bnode, "session_digest") != recomputed.session_digest {
+        return r#"{"assurance_verdict":"ERROR","reason":"RECEIPT_SESSION_MISMATCH","receipt_integrity":"INVALID"}"#
     }
-    if recomputed.session_digest != field(bnode, "session_digest") {
-        return r#"{"verdict":"INVALID","reason":"RECEIPT_SESSION_MISMATCH"}"#
+    if field(bnode, "outcomes_digest") != recomputed.outcomes_digest {
+        return r#"{"assurance_verdict":"ERROR","reason":"RECEIPT_OUTCOMES_MISMATCH","receipt_integrity":"INVALID"}"#
     }
-    "{\"verdict\":\"PASS\",\"reason\":\"recomputed-from-clean-bundle\",\"outcomes_digest\":\"${recomputed.outcomes_digest}\"}"
+    if checks_value != recomputed.checks_json {
+        return r#"{"assurance_verdict":"ERROR","reason":"RECEIPT_CHECKS_MISMATCH","receipt_integrity":"INVALID"}"#
+    }
+    if field(bnode, "verdict") != recomputed.verdict {
+        return r#"{"assurance_verdict":"ERROR","reason":"RECEIPT_VERDICT_MISMATCH","receipt_integrity":"INVALID"}"#
+    }
+    "{\"assurance_verdict\":\"${recomputed.verdict}\",\"reason\":\"receipt-integrity-recomputed\",\"receipt_integrity\":\"PASS\"}"
+}
+
+priv fn canonical_of(n: std.json.DocNode) -> str {
+    agent_ready_blood.canonical_node(n, 0u64) catch {
+        agent_ready_blood.InvalidEvent { reason } => "invalid-canonical:$reason"
+    }
 }

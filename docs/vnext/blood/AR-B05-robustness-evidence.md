@@ -41,11 +41,11 @@ agent-ready-blood test --campaign --seeds 100
 
 ## Bounded finite model checking (`pkg/verify`)
 
-| Model / bounds                                                                            | Verdict                     | Explored states | Edges | Depth |
-| ----------------------------------------------------------------------------------------- | --------------------------- | --------------: | ----: | ----: |
-| safe `ProtocolModel { max_budget: 2, allow_unsafe: false }`, bounds 512 states / 16 depth | `PROVED`                    |              16 |    59 |     8 |
-| mutant `allow_unsafe: true`, same bounds                                                  | `VIOLATED` (`op: protocol`) |               — |     — |     — |
-| safe model with tight bound 4 states / 8 depth                                            | `BOUNDED` (not a proof)     |               4 |     — |     — |
+| Model / bounds                                                                            | Verdict                         | Explored states | Edges | Depth |
+| ----------------------------------------------------------------------------------------- | ------------------------------- | --------------: | ----: | ----: |
+| safe `ProtocolModel { max_budget: 2, allow_unsafe: false }`, bounds 512 states / 16 depth | `PROVED`                        |              16 |    59 |     8 |
+| mutant `allow_unsafe: true`, same bounds                                                  | `VIOLATED` (`op: protocol`)     |               — |     — |     — |
+| safe model with tight bound 4 states / 8 depth                                            | `BOUNDED` (not a proof; exit 3) |               4 |     — |     — |
 
 Mutation gate: `verify.assert_all_break([verify.breaks("planted_unsafe_grant", mutant_proof, op: .Some("protocol"), kind: .Some(.Custom("grant-violation")))])` passes, demonstrating the model and checker detect the planted unsafe-grant transition.
 

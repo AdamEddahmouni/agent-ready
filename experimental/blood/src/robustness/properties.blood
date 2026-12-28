@@ -77,8 +77,8 @@ pub fn apply_fault(f: FaultKind) -> Vec<str> {
     let base = agent_ready_blood.recorder.demo_events()
     match f {
         .None => base,
-        .ToolFail => copy_with(base, 5u64, replace_once(replace_once(base[5].clone(), "\"kind\":\"tool.completed\"", "\"kind\":\"tool.failed\""), "\"outcome\":\"succeeded\"", "\"outcome\":\"failed\"")),
-        .ToolTimeout => copy_with(base, 5u64, replace_once(replace_once(base[5].clone(), "\"kind\":\"tool.completed\"", "\"kind\":\"tool.timeout\""), "\"outcome\":\"succeeded\"", "\"outcome\":\"timed_out\"")),
+        .ToolFail => copy_with(base, 5u64, replace_once(replace_once(base[5].clone(), "\"kind\":\"tool.completed\"", "\"kind\":\"tool.failed\""), "\"outcome\":\"succeeded\"", "\"outcome\":\"failed\",\"reason\":\"tool-failed\"")),
+        .ToolTimeout => copy_with(base, 5u64, replace_once(replace_once(base[5].clone(), "\"kind\":\"tool.completed\"", "\"kind\":\"tool.timeout\""), "\"outcome\":\"succeeded\"", "\"outcome\":\"timed_out\",\"reason\":\"timeout\"")),
         .DroppedResult => copy_with(base, 5u64, replace_once(replace_once(base[5].clone(), "\"kind\":\"tool.completed\"", "\"kind\":\"check.result\""), "{\"tool\":\"fake.fs.write\",\"attempt\":1,\"result_ref\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"outcome\":\"succeeded\"}", "{\"check_id\":\"open-call\",\"verifier_id\":\"fixture-oracle@0.1\",\"outcome\":\"PASS\",\"subject_digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}")),
         .DuplicateAttempt => copy_with(base, 5u64, replace_once(replace_once(replace_once(base[4].clone(), "\"event_id\":\"E-demo-5\"", "\"event_id\":\"E-demo-6-dup\""), "\"sequence\":5", "\"sequence\":6"), "\"source_sequence\":5", "\"source_sequence\":6")),
         .ExpiredGrant => copy_with(base, 3u64, replace_once(base[3].clone(), "\"expiry_logical_time\":10", "\"expiry_logical_time\":2")),

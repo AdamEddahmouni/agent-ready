@@ -33,6 +33,27 @@ test "redaction removes secret canary before persistence" {
     }
 }
 
+test "secret canary is stripped from every allowlisted free-text field" {
+    let fields: [str; 7] = ["reason", "path", "tool", "scope", "resource", "adapter_id", "verifier_id"]
+    for i in 0..7u64 {
+        let extra = ""
+        if fields[i] != "reason" {
+            extra = ",\"reason\":\"tool-failed\""
+        }
+        if fields[i] != "tool" {
+            extra = "$extra,\"tool\":\"x\""
+        }
+        let text = "{\"schema\":\"agent-ready.event/0.1\",\"session_id\":\"S\",\"event_id\":\"E\",\"sequence\":1,\"source_sequence\":1,\"actor_id\":\"a\",\"observer_id\":\"o\",\"kind\":\"tool.failed\",\"causes\":[],\"logical_time\":0,\"observed_time\":null,\"origin\":\"imported\",\"redaction\":\"none\",\"payload\":{\"${fields[i]}\":\"$SECRET_CANARY\",\"attempt\":1,\"outcome\":\"failed\"$extra}}"
+        let redacted = redact_event_line(text) catch {
+            agent_ready_blood.InvalidEvent { reason } => {
+                std.test.fail_msg("${fields[i]}: $reason")
+                ""
+            }
+        }
+        assert !redacted.contains(SECRET_CANARY)
+    }
+}
+
 test "truncated segment tail is explicitly incomplete" {
     provide { std.sys.MemFs } {
         let _ = seal_demo("/bundle-trunc", false)?

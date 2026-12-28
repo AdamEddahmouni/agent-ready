@@ -56,7 +56,7 @@ test "canonical encoding is idempotent over seeded payloads" (seed: u64) {
     verify.property(seed: seed, trials: 40) { mut t =>
         let label = t.pick(8)
         let value = t.pick(1000)
-        let text = "{\"payload\":{\"z\":$value,\"a\":$label},\"schema\":\"agent-ready.event/0.1\",\"session_id\":\"S\",\"event_id\":\"E\",\"sequence\":1,\"source_sequence\":1,\"actor_id\":\"a\",\"observer_id\":\"o\",\"kind\":\"check.result\",\"causes\":[],\"logical_time\":0,\"observed_time\":null,\"origin\":\"observed\",\"redaction\":\"none\"}"
+        let text = "{\"payload\":{\"z\":$value,\"a\":$label,\"verifier_id\":\"fixture@0.1\",\"outcome\":\"PASS\",\"subject_digest\":null},\"schema\":\"agent-ready.event/0.1\",\"session_id\":\"S\",\"event_id\":\"E\",\"sequence\":1,\"source_sequence\":1,\"actor_id\":\"a\",\"observer_id\":\"o\",\"kind\":\"check.result\",\"causes\":[],\"logical_time\":0,\"observed_time\":null,\"origin\":\"observed\",\"redaction\":\"none\"}"
         let once = normalize_event_line(text) catch {
             agent_ready_blood.InvalidEvent { .. } => return false
         }
@@ -69,4 +69,24 @@ test "canonical encoding is idempotent over seeded payloads" (seed: u64) {
         }
         twice == parts[1]
     }
+}
+
+priv fn reason_of(text: str) -> str {
+    try {
+        let _ = normalize_event_line(text)?
+        "accepted"
+    } catch {
+        agent_ready_blood.InvalidEvent { reason } => reason
+    }
+}
+
+test "schema-invalid envelopes are rejected strictly" {
+    assert reason_of(r#"{"schema":"agent-ready.event/0.1","session_id":"S","event_id":"E","sequence":0,"source_sequence":1,"actor_id":"a","observer_id":"o","kind":"session.created","causes":[],"logical_time":0,"observed_time":null,"origin":"imported","redaction":"none","payload":{"adapter_id":"x"}}"#) == "invalid-sequence"
+    assert reason_of(r#"{"schema":"agent-ready.event/0.1","session_id":"S","event_id":"E","sequence":1,"source_sequence":1,"actor_id":"a","observer_id":"o","kind":"unknown.event","causes":[],"logical_time":0,"observed_time":null,"origin":"imported","redaction":"none","payload":{}}"#) == "invalid-kind"
+    assert reason_of(r#"{"schema":"agent-ready.event/0.1","session_id":"S","event_id":"E","sequence":1,"source_sequence":1,"actor_id":"a","observer_id":"o","kind":"session.created","causes":[],"logical_time":0,"observed_time":null,"origin":"bogus","redaction":"none","payload":{"adapter_id":"x"}}"#) == "invalid-origin"
+    assert reason_of(r#"{"schema":"agent-ready.event/0.1","session_id":"S","event_id":"E","sequence":1,"source_sequence":1,"actor_id":"a","observer_id":"o","kind":"session.created","causes":[],"logical_time":0,"observed_time":null,"origin":"imported","redaction":"bogus","payload":{"adapter_id":"x"}}"#) == "invalid-redaction"
+    assert reason_of(r#"{"schema":"agent-ready.event/0.1","session_id":"S","event_id":"E","sequence":1,"source_sequence":1,"actor_id":"a","observer_id":"o","kind":"session.created","causes":[],"logical_time":0,"observed_time":null,"origin":"imported","redaction":"none","payload":{"adapter_id":"x"},"extra_field":"SNEAKY"}"#) == "envelope-unknown-field"
+    assert reason_of(r#"{"schema":"agent-ready.event/0.1","session_id":"S","event_id":"E","sequence":1,"source_sequence":1,"actor_id":"a","observer_id":"o","kind":"session.created","causes":["../escape"],"logical_time":0,"observed_time":null,"origin":"imported","redaction":"none","payload":{"adapter_id":"x"}}"#) == "invalid-cause-id"
+    assert reason_of(r#"{"schema":"agent-ready.event/0.1","session_id":"S","event_id":"E","sequence":1,"source_sequence":1,"actor_id":"a","observer_id":"o","kind":"tool.completed","causes":[],"logical_time":0,"observed_time":null,"origin":"imported","redaction":"none","payload":{"tool":"x","attempt":1,"outcome":"succeeded","result_ref":"not-a-digest"}}"#) == "invalid-digest"
+    assert reason_of(r#"{"schema":"agent-ready.event/0.1","session_id":"S","event_id":"E","sequence":1,"source_sequence":1,"actor_id":"a","observer_id":"o","kind":"tool.failed","causes":[],"logical_time":0,"observed_time":null,"origin":"imported","redaction":"none","payload":{"tool":"x","attempt":1,"outcome":"failed"}}"#) == "missing-payload-field"
 }

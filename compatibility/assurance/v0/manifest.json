@@ -27,7 +27,7 @@
     "expected_receipt": {
       "path": "expected-receipt.json",
       "verdict": "INCONCLUSIVE",
-      "outcomes_digest": "sha256:38102f493ecd6d30a5e9f9f5ecc8552f2a4d094936ecc76d0e6670fd4400e765"
+      "outcomes_digest": "sha256:d2fd6bc014a1f932961140718af92b101a75d03c1b2de4ae7de2d8e2d85091be"
     }
   },
   "limitations": [

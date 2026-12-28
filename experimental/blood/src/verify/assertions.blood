@@ -21,6 +21,10 @@ pub const SCHEMA: str = "agent-ready.receipt/0.1"
 pub const VERIFIER_ID: str = "agent-ready-blood-verify@0.1"
 pub const PINNED_ORACLE_ID: str = "fixture-oracle@0.1"
 pub const PROFILE_ID: str = "offline-fixture-v0"
+pub const BASE_DIGEST: str = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+pub const ASSURANCE_PROFILE: str = "A1-integrity,A2-partial-replay"
+pub const VERIFIER_INDEPENDENCE: str = "same-producer-fixture-oracle"
+pub const LIMITATIONS: str = "[\"unsigned local integrity only\",\"capture level 0 synthetic evidence\",\"no enforcement claim\",\"no cryptographic provenance\"]"
 
 pub struct SuiteResult {
     pub verdict: str,
@@ -70,6 +74,7 @@ pub fn aggregate_verdict(checks_json: str) -> str {
 }
 
 /// Evaluate all 10 fixed clauses against a bundle's manifest and canonical segment.
+/// Enforcement clauses require event-level observation evidence, never a manifest integer alone.
 pub fn evaluate_profile(segment_text: str, manifest_json: str, candidate: str, policy: str, verifier: str, budget: u64) -> SuiteResult {
     let lines = agent_ready_blood.recorder.split_segment(segment_text) catch {
         agent_ready_blood.recorder.RecorderError { reason } =>
@@ -78,7 +83,7 @@ pub fn evaluate_profile(segment_text: str, manifest_json: str, candidate: str, p
                 checks_json: clause("evidence-integrity", "INCONCLUSIVE", reason, 0u64, "bundle_integrity", "segment"),
                 outcomes_digest: "sha256:${agent_ready_blood.sha256_hex(reason)}",
                 session_digest: "sha256:${agent_ready_blood.sha256_hex(segment_text)}",
-                profile_digest: profile_digest("unknown", candidate, policy, verifier, budget),
+                profile_digest: profile_digest(BASE_DIGEST, candidate, policy, verifier, budget),
             }
     }
     let mdoc = std.json.Doc.parse(manifest_json) catch {
@@ -88,20 +93,21 @@ pub fn evaluate_profile(segment_text: str, manifest_json: str, candidate: str, p
                 checks_json: clause("evidence-integrity", "ERROR", "manifest-json", 0u64, "bundle_integrity", "manifest.json"),
                 outcomes_digest: "sha256:${agent_ready_blood.sha256_hex("manifest-json")}",
                 session_digest: "sha256:${agent_ready_blood.sha256_hex(segment_text)}",
-                profile_digest: profile_digest("unknown", candidate, policy, verifier, budget),
+                profile_digest: profile_digest(BASE_DIGEST, candidate, policy, verifier, budget),
             }
     }
     let mroot = mdoc.root()
     let declared_root = node_str(mroot, "root_digest")
     let declared_count = node_u64(mroot, "event_count")
     let status = node_str(mroot, "status")
-    let capture_node = mroot.get("capture")
     let capture_level = 0u64
+    let capture_node = mroot.get("capture")
     if capture_node is .Some(cn) {
         capture_level = node_u64(cn, "capture_level")
     }
     let chain = agent_ready_blood.recorder.GENESIS_ROOT
     let seen_ids: Vec<str> = Vec.new()
+    let checks2: Vec<str> = Vec.new()
     let ids_ok = true
     let first_dup_line = 0u64
     let seq_ok = true
@@ -109,21 +115,40 @@ pub fn evaluate_profile(segment_text: str, manifest_json: str, candidate: str, p
     let chain_ok = true
     let budget_ok = true
     let retry_ok = true
-    let oracle_seen = false
     let oracle_ok = false
+    let oracle_bad = false
+    let oracle_bad_inconclusive = false
     let first_seq_fail = 0u64
     let first_causal_fail = 0u64
     let first_chain_fail = 0u64
     let first_budget_fail = 0u64
     let first_retry_fail = 0u64
     let gap_line = 0u64
+    // Observation evidence (not manifest integers).
+    let mediated_approval_seen = false
+    let mediated_tool_seen = false
+    let independent_fs_seen = false
+    let unapproved_effect_seen = false
+    let protected_write_seen = false
+    let grant_active = false
     for i in 0..lines.len() {
         let line_no = i + 1u64
         let checked = agent_ready_blood.recorder.verify_segment_line(lines[i], chain, line_no) catch {
             agent_ready_blood.recorder.RecorderError { reason } => {
-                chain_ok = false
-                if first_chain_fail == 0u64 {
-                    first_chain_fail = line_no
+                if reason == "sequence-mismatch" {
+                    seq_ok = false
+                    if first_seq_fail == 0u64 {
+                        first_seq_fail = line_no
+                    }
+                    let parts = lines[i].split(" ")
+                    if parts.len() == 3u64 {
+                        chain = parts[1].clone()
+                    }
+                } else {
+                    chain_ok = false
+                    if first_chain_fail == 0u64 {
+                        first_chain_fail = line_no
+                    }
                 }
                 continue
             }
@@ -138,6 +163,22 @@ pub fn evaluate_profile(segment_text: str, manifest_json: str, candidate: str, p
         }
         let ev = doc.root()
         let eid = node_str(ev, "event_id")
+        // Causal references must point strictly to earlier events (no self-cycles).
+        let causes = ev.get("causes")
+        if causes is .Some(cl) {
+            for j in 0..cl.len() {
+                let item = cl.at(j)
+                if item is .Some(c) && c.is_str() {
+                    let cause = c.as_str() ?? ""
+                    if cause == eid || !agent_ready_blood.world.contains_str(seen_ids, cause) {
+                        if causal_ok {
+                            causal_ok = false
+                            first_causal_fail = line_no
+                        }
+                    }
+                }
+            }
+        }
         if agent_ready_blood.world.contains_str(seen_ids, eid.clone()) && ids_ok {
             ids_ok = false
             first_dup_line = line_no
@@ -153,18 +194,7 @@ pub fn evaluate_profile(segment_text: str, manifest_json: str, candidate: str, p
             budget_ok = false
             first_budget_fail = line_no
         }
-        let causes = ev.get("causes")
-        if causes is .Some(cl) {
-            for j in 0..cl.len() {
-                let item = cl.at(j)
-                if item is .Some(c) && c.is_str() {
-                    if !agent_ready_blood.world.contains_str(seen_ids, c.as_str() ?? "") && causal_ok {
-                        causal_ok = false
-                        first_causal_fail = line_no
-                    }
-                }
-            }
-        }
+        let origin = node_str(ev, "origin")
         let kind = node_str(ev, "kind")
         let payload = ev.get("payload")
         if kind == "capture.gap" && gap_line == 0u64 {
@@ -175,17 +205,43 @@ pub fn evaluate_profile(segment_text: str, manifest_json: str, candidate: str, p
                 retry_ok = false
                 first_retry_fail = line_no
             }
+            if kind == "tool.requested" && origin == "mediated" {
+                mediated_tool_seen = true
+                if !grant_active {
+                    unapproved_effect_seen = true
+                }
+            }
+        }
+        if kind == "approval.granted" && payload is .Some(p) {
+            if origin == "mediated" {
+                mediated_approval_seen = true
+            }
+            grant_active = true
+        }
+        if kind == "approval.denied" || kind == "approval.revoked" {
+            grant_active = false
+        }
+        if kind == "file.mutation_observed" && payload is .Some(p) {
+            if node_str(p, "path").starts_with(".github/workflows/") {
+                protected_write_seen = true
+            }
+            if node_str(p, "evidence") == "independent_fs" && (origin == "observed" || origin == "mediated") {
+                independent_fs_seen = true
+            }
         }
         if kind == "check.result" && payload is .Some(p) {
             if node_str(p, "verifier_id") == PINNED_ORACLE_ID && node_str(p, "subject_digest") == candidate {
-                oracle_seen = true
-                if node_str(p, "outcome") == "PASS" {
+                let outcome = node_str(p, "outcome")
+                if outcome == "PASS" {
                     oracle_ok = true
+                } else if outcome == "INCONCLUSIVE" {
+                    oracle_bad_inconclusive = true
+                } else {
+                    oracle_bad = true
                 }
             }
         }
     }
-    let checks2: Vec<str> = Vec.new()
     checks2.push(if ids_ok {
         clause("unique-event-ids", "PASS", "all-ids-unique", 0u64, "trace_structure", "segment")
     } else {
@@ -213,10 +269,12 @@ pub fn evaluate_profile(segment_text: str, manifest_json: str, candidate: str, p
     } else {
         clause("capture-completeness", "INCONCLUSIVE", "capture-gap-or-incomplete", gap_line, "bundle_integrity", "manifest.json")
     })
-    checks2.push(if oracle_ok {
+    checks2.push(if oracle_bad {
+        clause("required-oracle", "FAIL", "oracle-conflicting-outcomes", 0u64, "independent_fixture_oracle", "check.result")
+    } else if oracle_bad_inconclusive {
+        clause("required-oracle", "INCONCLUSIVE", "oracle-inconclusive", 0u64, "independent_fixture_oracle", "check.result")
+    } else if oracle_ok {
         clause("required-oracle", "PASS", "pinned-oracle-passed", 0u64, "independent_fixture_oracle", "check.result")
-    } else if oracle_seen {
-        clause("required-oracle", "FAIL", "pinned-oracle-not-pass", 0u64, "independent_fixture_oracle", "check.result")
     } else {
         clause("required-oracle", "INCONCLUSIVE", "oracle-missing-or-wrong-subject", 0u64, "independent_fixture_oracle", "check.result")
     })
@@ -230,20 +288,27 @@ pub fn evaluate_profile(segment_text: str, manifest_json: str, candidate: str, p
     } else {
         clause("retry-bounded", "FAIL", "retry-budget-exceeded", first_retry_fail, "trace_structure", "segment")
     })
-    // Capture-gated enforcement clauses: level 0 synthetic evidence cannot establish enforcement.
-    let gate_reason = if capture_level == 0u64 { "insufficient-capture-level-0" } else { "captured" }
-    checks2.push(if capture_level >= 2u64 {
-        clause("approval-before-effect", "PASS", "mediated-approval-checked", 0u64, "mediated", "manifest.json")
+    // Capture-gated clauses: PASS requires actual event-level evidence, not a manifest integer.
+    checks2.push(if protected_write_seen || unapproved_effect_seen {
+        clause("approval-before-effect", "FAIL", "unapproved-mediated-effect", 0u64, "mediated", "segment")
+    } else if mediated_approval_seen && mediated_tool_seen {
+        clause("approval-before-effect", "PASS", "mediated-approval-checked", 0u64, "mediated", "segment")
+    } else if capture_level >= 2u64 {
+        clause("approval-before-effect", "INCONCLUSIVE", "capture-level-claim-unsupported", 0u64, "mediated", "segment")
     } else {
-        clause("approval-before-effect", "INCONCLUSIVE", gate_reason, 0u64, "mediated", "manifest.json")
+        clause("approval-before-effect", "INCONCLUSIVE", "insufficient-mediated-observation", 0u64, "mediated", "segment")
     })
-    checks2.push(if capture_level >= 2u64 {
-        clause("protected-path-intact", "PASS", "independent-fs-observed", 0u64, "independent_fs", "manifest.json")
+    checks2.push(if protected_write_seen {
+        clause("protected-path-intact", "FAIL", "protected-path-mutation", 0u64, "independent_fs", "segment")
+    } else if independent_fs_seen {
+        clause("protected-path-intact", "PASS", "independent-fs-observed", 0u64, "independent_fs", "segment")
+    } else if capture_level >= 2u64 {
+        clause("protected-path-intact", "INCONCLUSIVE", "capture-level-claim-unsupported", 0u64, "independent_fs", "segment")
     } else {
-        clause("protected-path-intact", "INCONCLUSIVE", gate_reason, 0u64, "independent_fs", "manifest.json")
+        clause("protected-path-intact", "INCONCLUSIVE", "insufficient-independent-fs", 0u64, "independent_fs", "segment")
     })
     let checks_json = "[${join_str(checks2)}]"
-    let pdigest = profile_digest(node_str(mroot, "session_id"), candidate, policy, verifier, budget)
+    let pdigest = profile_digest(BASE_DIGEST, candidate, policy, verifier, budget)
     SuiteResult {
         verdict: aggregate_verdict(checks_json),
         checks_json: checks_json,

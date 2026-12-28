@@ -1,7 +1,8 @@
 namespace agent_ready_blood.recorder
 
-// Metadata-first redaction: only these payload fields survive before persistence.
-// Free-text args, env values, raw file contents, and unknown keys are dropped.
+// Metadata-first redaction: only these payload fields survive before persistence,
+// and free-text values are constrained to closed vocabularies or bounded grammars.
+// Unknown fields and secret-like strings are dropped/replaced, never written.
 pub const ALLOWED_PAYLOAD_KEYS: [str; 28] = [
     "actor_id",
     "adapter_id",
@@ -33,6 +34,19 @@ pub const ALLOWED_PAYLOAD_KEYS: [str; 28] = [
     "verifier_id",
 ]
 
+pub const ALLOWED_REASONS: [str; 10] = [
+    "out-of-scope",
+    "fixture-complete",
+    "dropped-source-event",
+    "cancelled",
+    "timeout",
+    "denied",
+    "revoked",
+    "policy-denied",
+    "budget-exhausted",
+    "tool-failed",
+]
+
 pub const ENVELOPE_KEYS: [str; 15] = [
     "actor_id",
     "causes",
@@ -60,6 +74,58 @@ priv fn allowed_key(key: str) -> bool {
     false
 }
 
+priv fn known_reason(value: str) -> bool {
+    for i in 0..10 {
+        if ALLOWED_REASONS[i] == value {
+            return true
+        }
+    }
+    false
+}
+
+priv fn safe_chars(value: str) -> bool {
+    if value.len() == 0u64 || value.len() > 256u64 {
+        return false
+    }
+    if value.contains("SECRET") || value.contains("CANARY") || value.contains("TOKEN") || value.contains("PASSWORD") {
+        return false
+    }
+    for i in 0..value.len() {
+        let c = value.byte(i)
+        let ok = (c >= 65 && c <= 90)
+            || (c >= 97 && c <= 122)
+            || (c >= 48 && c <= 57)
+            || c == 46
+            || c == 95
+            || c == 58
+            || c == 64
+            || c == 47
+            || c == 45
+        if !ok {
+            return false
+        }
+    }
+    true
+}
+
+/// Replace free-text fields with closed-vocabulary or bounded-grammar metadata.
+pub fn sanitize_metadata(key: str, value: str) -> str {
+    if key == "reason" {
+        return if known_reason(value) { value.clone() } else { "redacted-reason" }
+    }
+    if key == "path" {
+        return if safe_chars(value) && !value.starts_with("/") && !value.contains("..") {
+            value.clone()
+        } else {
+            "redacted-path"
+        }
+    }
+    if safe_chars(value) {
+        return value.clone()
+    }
+    "redacted"
+}
+
 pub fn filtered_payload(payload: std.json.DocNode) -> str fails { agent_ready_blood.InvalidEvent } {
     let pairs: Vec<(str, str)> = Vec.new()
     let it = payload.fields()
@@ -68,7 +134,13 @@ pub fn filtered_payload(payload: std.json.DocNode) -> str fails { agent_ready_bl
         if next is .Some(field) {
             let key = field.key_str()
             if allowed_key(key) {
-                pairs.push((key, agent_ready_blood.canonical_node(field.value, 1u64)?))
+                if field.value.is_str() {
+                    let raw = field.value.as_str() ?? ""
+                    let safe = sanitize_metadata(key, raw)
+                    pairs.push((key, std.json.encode(safe)))
+                } else {
+                    pairs.push((key, agent_ready_blood.canonical_node(field.value, 1u64)?))
+                }
             }
             continue
         }

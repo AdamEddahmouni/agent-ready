@@ -3,36 +3,53 @@ namespace agent_ready_blood.verify
 priv const CANDIDATE: str = "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 priv const POLICY: str = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 priv const BASE: str = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+
 priv fn verifier_digest() -> str {
     "sha256:${agent_ready_blood.sha256_hex(VERIFIER_ID)}"
 }
 
-test "clean capture-level-0 bundle is honestly INCONCLUSIVE with capture-gated clauses" {
+test "clean capture-level-0 bundle is honestly INCONCLUSIVE with evidence-gated clauses" {
     provide { std.sys.MemFs } {
         let manifest = agent_ready_blood.recorder.seal_demo("/v-clean", false)?
         let segment = agent_ready_blood.recorder.read_bundle_text("/v-clean", agent_ready_blood.recorder.SEGMENT_PATH)?
         let result = evaluate_profile(segment, "$manifest\n", CANDIDATE, POLICY, verifier_digest(), 10000u64)
         assert result.verdict == "INCONCLUSIVE"
         assert result.checks_json.contains("\"id\":\"required-oracle\",\"line\":0,\"observation\":\"independent_fixture_oracle\",\"reason\":\"pinned-oracle-passed\",\"verdict\":\"PASS\"")
-        assert result.checks_json.contains("\"id\":\"approval-before-effect\"")
-        assert result.checks_json.contains("\"reason\":\"insufficient-capture-level-0\"")
-        assert result.outcomes_digest == "sha256:38102f493ecd6d30a5e9f9f5ecc8552f2a4d094936ecc76d0e6670fd4400e765"
+        assert result.checks_json.contains("\"reason\":\"insufficient-mediated-observation\"")
+        assert result.checks_json.contains("\"reason\":\"insufficient-independent-fs\"")
+        assert result.outcomes_digest == "sha256:d2fd6bc014a1f932961140718af92b101a75d03c1b2de4ae7de2d8e2d85091be"
         let receipt = build_receipt(result, BASE, CANDIDATE, POLICY, verifier_digest(), "$manifest\n")?
-        assert verify_receipt(receipt, "$manifest\n", segment, CANDIDATE, POLICY, verifier_digest(), 10000u64).starts_with("{\"verdict\":\"PASS\"")
+        assert verify_receipt(receipt, "$manifest\n", segment, BASE, CANDIDATE, POLICY, verifier_digest(), 10000u64) == "{\"assurance_verdict\":\"INCONCLUSIVE\",\"reason\":\"receipt-integrity-recomputed\",\"receipt_integrity\":\"PASS\"}"
     }
 }
 
-test "receipt recomputation rejects changed candidate, policy, verifier, and body" {
+test "manifest capture_level alone cannot auto-PASS enforcement clauses" {
+    provide { std.sys.MemFs } {
+        let manifest = agent_ready_blood.recorder.seal_demo("/v-fake-level2", false)?
+        let fake = manifest.replace("\"capture_level\":0", "\"capture_level\":2")
+        let segment = agent_ready_blood.recorder.read_bundle_text("/v-fake-level2", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let result = evaluate_profile(segment, "$fake\n", CANDIDATE, POLICY, verifier_digest(), 10000u64)
+        assert result.verdict == "INCONCLUSIVE"
+        assert result.checks_json.contains("\"reason\":\"capture-level-claim-unsupported\"")
+    }
+}
+
+test "receipt recomputation rejects changed digests and forged body fields" {
     provide { std.sys.MemFs } {
         let manifest = agent_ready_blood.recorder.seal_demo("/v-receipt", false)?
         let segment = agent_ready_blood.recorder.read_bundle_text("/v-receipt", agent_ready_blood.recorder.SEGMENT_PATH)?
         let result = evaluate_profile(segment, "$manifest\n", CANDIDATE, POLICY, verifier_digest(), 10000u64)
         let receipt = build_receipt(result, BASE, CANDIDATE, POLICY, verifier_digest(), "$manifest\n")?
-        assert verify_receipt(receipt, "$manifest\n", segment, "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", POLICY, verifier_digest(), 10000u64) == r#"{"verdict":"INVALID","reason":"RECEIPT_CANDIDATE_MISMATCH"}"#
-        assert verify_receipt(receipt, "$manifest\n", segment, CANDIDATE, "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", verifier_digest(), 10000u64) == r#"{"verdict":"INVALID","reason":"RECEIPT_POLICY_MISMATCH"}"#
-        assert verify_receipt(receipt, "$manifest\n", segment, CANDIDATE, POLICY, "sha256:1111111111111111111111111111111111111111111111111111111111111111", 10000u64) == r#"{"verdict":"INVALID","reason":"RECEIPT_VERIFIER_MISMATCH"}"#
+        assert verify_receipt(receipt, "$manifest\n", segment, BASE, "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", POLICY, verifier_digest(), 10000u64).contains("RECEIPT_CANDIDATE_MISMATCH")
+        assert verify_receipt(receipt, "$manifest\n", segment, BASE, CANDIDATE, "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", verifier_digest(), 10000u64).contains("RECEIPT_POLICY_MISMATCH")
+        assert verify_receipt(receipt, "$manifest\n", segment, BASE, CANDIDATE, POLICY, "sha256:1111111111111111111111111111111111111111111111111111111111111111", 10000u64).contains("RECEIPT_VERIFIER_MISMATCH")
+        assert verify_receipt(receipt, "$manifest\n", segment, "sha256:2222222222222222222222222222222222222222222222222222222222222222", CANDIDATE, POLICY, verifier_digest(), 10000u64).contains("RECEIPT_BASE_MISMATCH")
         let forged = receipt.replace("\"verdict\":\"INCONCLUSIVE\"", "\"verdict\":\"PASS\"")
-        assert verify_receipt(forged, "$manifest\n", segment, CANDIDATE, POLICY, verifier_digest(), 10000u64) == r#"{"verdict":"INVALID","reason":"receipt-digest-mismatch"}"#
+        assert verify_receipt(forged, "$manifest\n", segment, BASE, CANDIDATE, POLICY, verifier_digest(), 10000u64).contains("receipt-digest-mismatch")
+        // Re-sealed body with fabricated limitations and checks must still be rejected.
+        let body = receipt.split("\"body\":")[1].split(",\"receipt_digest\":")[0].replace("\"signature\":null", "\"signature\":\"forged\"")
+        let resealed = "{\"body\":$body,\"receipt_digest\":\"sha256:${agent_ready_blood.sha256_hex(body)}\"}"
+        assert verify_receipt(resealed, "$manifest\n", segment, BASE, CANDIDATE, POLICY, verifier_digest(), 10000u64).contains("RECEIPT_")
     }
 }
 
@@ -53,6 +70,32 @@ test "tampered segment and budget violation produce FAIL clauses" {
     }
 }
 
+test "causal self-cycle and sequence mismatch are rejected" {
+    provide { std.sys.MemFs } {
+        let manifest = agent_ready_blood.recorder.seal_demo("/v-causal", false)?
+        let segment = agent_ready_blood.recorder.read_bundle_text("/v-causal", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let lines = agent_ready_blood.recorder.split_segment(segment)?
+        // Event 1 self-cause, re-chained deterministically.
+        let first = lines[0].replace("\"causes\":[]", "\"causes\":[\"E-demo-1\"]")
+        let d1 = "sha256:${agent_ready_blood.sha256_hex(first.split(" ")[2])}"
+        let c1 = "sha256:${agent_ready_blood.sha256_hex("${agent_ready_blood.recorder.GENESIS_ROOT}:$d1")}"
+        let rebuilt = "$d1 $c1 ${first.split(" ")[2]}\n"
+        let prev = c1
+        for i in 1..lines.len() {
+            let ev = lines[i].split(" ")[2]
+            let d = "sha256:${agent_ready_blood.sha256_hex(ev)}"
+            let c = "sha256:${agent_ready_blood.sha256_hex("$prev:$d")}"
+            rebuilt = "$rebuilt$d $c $ev\n"
+            prev = c
+        }
+        let causal_manifest = manifest.replace(agent_ready_blood.recorder.GENESIS_ROOT, prev)
+        let result = evaluate_profile(rebuilt, "$causal_manifest\n", CANDIDATE, POLICY, verifier_digest(), 10000u64)
+        if !result.checks_json.contains("\"reason\":\"invalid-causal-link\"") {
+            std.test.fail_msg("checks=${result.checks_json}")
+        }
+    }
+}
+
 test "capture gap and duplicate event id are never falsely passed" {
     provide { std.sys.MemFs } {
         let manifest = agent_ready_blood.recorder.seal_demo("/v-gap", true)?
@@ -63,8 +106,7 @@ test "capture gap and duplicate event id are never falsely passed" {
         let clean_manifest = agent_ready_blood.recorder.seal_demo("/v-dup", false)?
         let clean_segment = agent_ready_blood.recorder.read_bundle_text("/v-dup", agent_ready_blood.recorder.SEGMENT_PATH)?
         let lines = agent_ready_blood.recorder.split_segment(clean_segment)?
-        let parts = lines[0].split(" ")
-        let dup = "sha256:0000000000000000000000000000000000000000000000000000000000000000 ${parts[1]} ${parts[2]}\n${lines[1]}\n${lines[2]}\n${lines[3]}\n${lines[4]}\n${lines[5]}\n${lines[6]}\n${lines[7]}\n${lines[8]}\n${lines[9]}\n${lines[10]}\n${lines[11]}\n"
+        let dup = "sha256:0000000000000000000000000000000000000000000000000000000000000000 ${lines[0].split(" ")[1]} ${lines[0].split(" ")[2]}\n${lines[1]}\n${lines[2]}\n${lines[3]}\n${lines[4]}\n${lines[5]}\n${lines[6]}\n${lines[7]}\n${lines[8]}\n${lines[9]}\n${lines[10]}\n${lines[11]}\n"
         let dup_result = evaluate_profile(dup, "$clean_manifest\n", CANDIDATE, POLICY, verifier_digest(), 10000u64)
         assert dup_result.verdict == "FAIL"
     }

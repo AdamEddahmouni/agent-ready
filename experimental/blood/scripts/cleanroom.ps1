@@ -98,7 +98,7 @@ $verdicts = [ordered]@{
     verify                 = $verifyOut
     verify_matches         = $verifyOut.Contains($expected.commands.verify.outcomes_digest)
     receipt_verify         = $receiptOut
-    receipt_matches        = $receiptOut.Contains('"verdict":"PASS"')
+    receipt_matches        = ($receiptOut.Contains('"receipt_integrity":"PASS"') -and $receiptOut.Contains('"assurance_verdict":"INCONCLUSIVE"'))
     manifest_byte_exact    = $manifestMatches
     manifest_sha256        = $manifestHash
     binary_sha256          = ((Get-FileHash $bin -Algorithm SHA256).Hash.ToLowerInvariant())
@@ -108,7 +108,7 @@ $verdicts = [ordered]@{
     steps                  = $steps
 }
 $verdicts | ConvertTo-Json -Depth 5
-$expectedExit = @{ verify = 3 }
+$expectedExit = @{ verify = 3; receipt_verify = 3 }
 $failed = @()
 foreach ($entry in $steps.GetEnumerator()) {
     $want = 0

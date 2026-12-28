@@ -43,7 +43,7 @@ powershell -File experimental/blood/scripts/build.ps1
 
 20 separate `agent-ready-blood simulate success-clean` invocations produced 1 unique output SHA-256 (`44408ee5b161f9cd9af8a4b0862e73f27d355a258e23f9e2430788b8425d0f85`); canonical `replay_digest = sha256:efa74e779f02927fd728c69553c6f47771d71e1d707803941b4e797b663bfed5` and `world_digest = sha256:260558652f22065818e8aee248c10fd2966ae6faf5fd718617e0260320864094`.
 
-20 separate `agent-ready-blood replay <sealed-demo-bundle>` invocations produced 1 unique output SHA-256 (`34cbd2fe654683a1fc6da4f20394ab200e5894d18f0f3c97f7506ffe20e7be7f`) with the same canonical digests as `simulate success-clean`, demonstrating reproducible bundle replay without an LLM or live service.
+20 separate `agent-ready-blood replay <sealed-demo-bundle>` invocations produced 1 unique output SHA-256 with the same canonical digests as `simulate success-clean`, demonstrating reproducible bundle replay without an LLM or live service. `replay` now validates the bundle manifest first: a missing manifest, non-sealed status, event-count mismatch, or chain-root mismatch yields `INCONCLUSIVE` (exit 3), never a pass on an incomplete bundle.
 
 `strict replay stops at first divergence line` asserts that `protected-path-write` halts at line 7 with `events_processed = 7`, rather than continuing to later events.
 
