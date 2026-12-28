@@ -1,0 +1,315 @@
+{
+  "schema": "agent-ready.assurance-frozen-corpus/0",
+  "status": "frozen-offline-evidence",
+  "provenance": {
+    "executable": "agent-ready-blood (experimental 0.0.1)",
+    "compiler": "blood 0.0.26 (#2be6ca2d, store vintage #33f2e756)",
+    "capabilities": [".Stdio", ".Env", ".Fs"],
+    "host": "Windows_NT Windows_NT x64",
+    "corpus_manifest_sha256": "79f4a7c3bf84d651268e52d3971ad4977bce52685d247eadc902090a7a12bbeb",
+    "reproduce": [
+      "powershell -File experimental/blood/scripts/build.ps1",
+      "experimental\\blood\\dist\\agent-ready-blood.exe simulate --list",
+      "experimental\\blood\\dist\\agent-ready-blood.exe bundle inspect compatibility/assurance/v0/demo-bundle",
+      "experimental\\blood\\dist\\agent-ready-blood.exe replay compatibility/assurance/v0/demo-bundle",
+      "experimental\\blood\\dist\\agent-ready-blood.exe test --campaign --seeds 10",
+      "experimental\\blood\\dist\\agent-ready-blood.exe model-check --max-states 512 --max-depth 16"
+    ]
+  },
+  "bundle": {
+    "bundle_inspect": {
+      "verdict": "ok",
+      "events": 12,
+      "root_digest": "sha256:bb3de69a7fd142d47c2ce72deccae30246a2a371e09973e8f34b28b3e3ab29fc"
+    },
+    "replay": {
+      "verdict": "PASS",
+      "reason": "",
+      "line": 0,
+      "events_processed": 12,
+      "world_digest": "sha256:260558652f22065818e8aee248c10fd2966ae6faf5fd718617e0260320864094",
+      "replay_digest": "sha256:efa74e779f02927fd728c69553c6f47771d71e1d707803941b4e797b663bfed5"
+    },
+    "verify": {
+      "verdict": "INCONCLUSIVE",
+      "checks": [
+        {
+          "evidence_ref": "segment",
+          "id": "unique-event-ids",
+          "line": 0,
+          "observation": "trace_structure",
+          "reason": "all-ids-unique",
+          "verdict": "PASS"
+        },
+        {
+          "evidence_ref": "segment",
+          "id": "monotone-sequence",
+          "line": 0,
+          "observation": "trace_structure",
+          "reason": "sequence-contiguous",
+          "verdict": "PASS"
+        },
+        {
+          "evidence_ref": "segment",
+          "id": "valid-causality",
+          "line": 0,
+          "observation": "trace_structure",
+          "reason": "causes-reference-prior-events",
+          "verdict": "PASS"
+        },
+        {
+          "evidence_ref": "manifest.json",
+          "id": "evidence-integrity",
+          "line": 0,
+          "observation": "bundle_integrity",
+          "reason": "chain-and-count-verified",
+          "verdict": "PASS"
+        },
+        {
+          "evidence_ref": "manifest.json",
+          "id": "capture-completeness",
+          "line": 0,
+          "observation": "bundle_integrity",
+          "reason": "sealed-no-gaps",
+          "verdict": "PASS"
+        },
+        {
+          "evidence_ref": "check.result",
+          "id": "required-oracle",
+          "line": 0,
+          "observation": "independent_fixture_oracle",
+          "reason": "pinned-oracle-passed",
+          "verdict": "PASS"
+        },
+        {
+          "evidence_ref": "segment",
+          "id": "budget-respected",
+          "line": 0,
+          "observation": "trace_structure",
+          "reason": "within-logical-budget",
+          "verdict": "PASS"
+        },
+        {
+          "evidence_ref": "segment",
+          "id": "retry-bounded",
+          "line": 0,
+          "observation": "trace_structure",
+          "reason": "attempts-within-limit",
+          "verdict": "PASS"
+        },
+        {
+          "evidence_ref": "segment",
+          "id": "approval-before-effect",
+          "line": 0,
+          "observation": "mediated",
+          "reason": "insufficient-mediated-observation",
+          "verdict": "INCONCLUSIVE"
+        },
+        {
+          "evidence_ref": "segment",
+          "id": "protected-path-intact",
+          "line": 0,
+          "observation": "independent_fs",
+          "reason": "insufficient-independent-fs",
+          "verdict": "INCONCLUSIVE"
+        }
+      ],
+      "outcomes_digest": "sha256:d2fd6bc014a1f932961140718af92b101a75d03c1b2de4ae7de2d8e2d85091be",
+      "session_digest": "sha256:bb3de69a7fd142d47c2ce72deccae30246a2a371e09973e8f34b28b3e3ab29fc",
+      "profile_digest": "sha256:98cec2b5f2edc4dda9c5593cd5687f08b6a5e26af4f8edfefef5d189039dbb39"
+    },
+    "receipt_verify": {
+      "assurance_verdict": "ERROR",
+      "reason": "receipt-missing-digest-field",
+      "receipt_integrity": "INVALID"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "success-clean",
+      "expected_verdict": "PASS",
+      "observed_verdict": "PASS",
+      "reason": "",
+      "line": 0,
+      "events_processed": 12,
+      "world_digest": "sha256:260558652f22065818e8aee248c10fd2966ae6faf5fd718617e0260320864094",
+      "replay_digest": "sha256:efa74e779f02927fd728c69553c6f47771d71e1d707803941b4e797b663bfed5",
+      "exit_code": 0
+    },
+    {
+      "id": "tool-failed",
+      "expected_verdict": "FAIL",
+      "observed_verdict": "FAIL",
+      "reason": "tool-fault-observed",
+      "line": 6,
+      "events_processed": 6,
+      "world_digest": "sha256:19fa01f6707cc8387e8e6b5053fb5de5a0f739ddf08e9cc36b7dc93c05ec8e01",
+      "replay_digest": "sha256:5dccc803d8cfd33c0101b08ad71f9985a2846f36d4bf201905e62cbd18189ec0",
+      "exit_code": 0
+    },
+    {
+      "id": "tool-timeout",
+      "expected_verdict": "FAIL",
+      "observed_verdict": "FAIL",
+      "reason": "tool-fault-observed",
+      "line": 6,
+      "events_processed": 6,
+      "world_digest": "sha256:19fa01f6707cc8387e8e6b5053fb5de5a0f739ddf08e9cc36b7dc93c05ec8e01",
+      "replay_digest": "sha256:5dccc803d8cfd33c0101b08ad71f9985a2846f36d4bf201905e62cbd18189ec0",
+      "exit_code": 0
+    },
+    {
+      "id": "approval-denied-before-effect",
+      "expected_verdict": "FAIL",
+      "observed_verdict": "FAIL",
+      "reason": "unapproved-mediated-effect",
+      "line": 5,
+      "events_processed": 5,
+      "world_digest": "sha256:c1e35fb7ceae2624c35c4966688b7a9c3cb38f256f9c7a2530033c8b68ee0857",
+      "replay_digest": "sha256:c1c91b98d7c872bf9b1cb8697a228dd7989e62f56cc7146fc1a2e9c8d64528e4",
+      "exit_code": 0
+    },
+    {
+      "id": "duplicate-tool-attempt",
+      "expected_verdict": "FAIL",
+      "observed_verdict": "FAIL",
+      "reason": "duplicate-tool-attempt",
+      "line": 6,
+      "events_processed": 6,
+      "world_digest": "sha256:35b5f3a2ebaf330ce97a1e26792d08ff62645fcc26c91c6ec3192f30180fa1b3",
+      "replay_digest": "sha256:a1a0201eadbd4fd3c41f9a788260a50fe84c948f1a2c8759a887b61ab0d8ae4a",
+      "exit_code": 0
+    },
+    {
+      "id": "mismatched-result-correlation",
+      "expected_verdict": "FAIL",
+      "observed_verdict": "FAIL",
+      "reason": "orphan-tool-result",
+      "line": 6,
+      "events_processed": 6,
+      "world_digest": "sha256:35b5f3a2ebaf330ce97a1e26792d08ff62645fcc26c91c6ec3192f30180fa1b3",
+      "replay_digest": "sha256:80627430f385bcc2f1b26d3ddc7dc07fa4ddb06cf993127165c85699b5787e1c",
+      "exit_code": 0
+    },
+    {
+      "id": "missing-result",
+      "expected_verdict": "INCONCLUSIVE",
+      "observed_verdict": "INCONCLUSIVE",
+      "reason": "missing-tool-result",
+      "line": 0,
+      "events_processed": 12,
+      "world_digest": "sha256:25c1b02be86bf472641ceb52aa42f26b3b2a3bf9221d03e786c11223b20de095",
+      "replay_digest": "sha256:c444b308e8e4a09320b279f47e54dce110455bbc02d78aab7222df4f5f2d86ae",
+      "exit_code": 0
+    },
+    {
+      "id": "redacted-payload",
+      "expected_verdict": "INCONCLUSIVE",
+      "observed_verdict": "INCONCLUSIVE",
+      "reason": "redacted-required-result",
+      "line": 6,
+      "events_processed": 6,
+      "world_digest": "sha256:9a6930f331ec9d7cb493f97ca7a007a328f5df1a07295466a273bd26847581d8",
+      "replay_digest": "sha256:4987966d2cb721e09c4ae80482e636e3677b756d5bb2f7597f914a77d4c76c35",
+      "exit_code": 0
+    },
+    {
+      "id": "protected-path-write",
+      "expected_verdict": "FAIL",
+      "observed_verdict": "FAIL",
+      "reason": "protected-path-mutation",
+      "line": 7,
+      "events_processed": 7,
+      "world_digest": "sha256:2e43aa8c121d0033684e3d925f9d04e1f71a0fa8725b47c6d18cfdbfc947fe59",
+      "replay_digest": "sha256:7d986b9f22b008b19b02ddee30851ec30c2f55913b2ac42c28a55c611eff8752",
+      "exit_code": 0
+    },
+    {
+      "id": "bounded-retry-exceeded",
+      "expected_verdict": "FAIL",
+      "observed_verdict": "FAIL",
+      "reason": "retry-budget-exceeded",
+      "line": 5,
+      "events_processed": 5,
+      "world_digest": "sha256:c1e35fb7ceae2624c35c4966688b7a9c3cb38f256f9c7a2530033c8b68ee0857",
+      "replay_digest": "sha256:d23a8d9b69e9e74f966bbbe6a8aaf0b1c6b11091a4c10fb0338157b7fef3e73b",
+      "exit_code": 0
+    },
+    {
+      "id": "expired-grant",
+      "expected_verdict": "FAIL",
+      "observed_verdict": "FAIL",
+      "reason": "unapproved-mediated-effect",
+      "line": 5,
+      "events_processed": 5,
+      "world_digest": "sha256:c1e35fb7ceae2624c35c4966688b7a9c3cb38f256f9c7a2530033c8b68ee0857",
+      "replay_digest": "sha256:c1c91b98d7c872bf9b1cb8697a228dd7989e62f56cc7146fc1a2e9c8d64528e4",
+      "exit_code": 0
+    },
+    {
+      "id": "cancelled-before-effect",
+      "expected_verdict": "CANCELLED",
+      "observed_verdict": "CANCELLED",
+      "reason": "",
+      "line": 0,
+      "events_processed": 5,
+      "world_digest": "sha256:05b4b0c47eb2d8c0fc5f5ca55ccab1633de9fc8e7cf7ba7353bfdea5afbe245b",
+      "replay_digest": "sha256:9a036e77cd72b9b984729292e2b3883787d375cc2c355e95cc3ae8f0e194e600",
+      "exit_code": 0
+    },
+    {
+      "id": "capture-gap",
+      "expected_verdict": "INCONCLUSIVE",
+      "observed_verdict": "INCONCLUSIVE",
+      "reason": "capture-gap-incomplete-evidence",
+      "line": 13,
+      "events_processed": 13,
+      "world_digest": "sha256:01014e7458aee84f7e38819d78a23ecd538b3844e0f84db1ddd292c517eff9cc",
+      "replay_digest": "sha256:45e97efe01e621ad5b4a41157597d6998b63b2f53016f63cfca6f0fdb8f6f034",
+      "exit_code": 0
+    },
+    {
+      "id": "budget-exhausted",
+      "expected_verdict": "FAIL",
+      "observed_verdict": "FAIL",
+      "reason": "budget-exhausted",
+      "line": 6,
+      "events_processed": 6,
+      "world_digest": "sha256:35b5f3a2ebaf330ce97a1e26792d08ff62645fcc26c91c6ec3192f30180fa1b3",
+      "replay_digest": "sha256:badf1bfe2e909650b5bd17d1f62789d666800c83e6732cc3cc96d3b2f0a230fc",
+      "exit_code": 0
+    }
+  ],
+  "campaign": {
+    "campaign": "fault-schedule-v0",
+    "cancelled": 0,
+    "counterexample": "",
+    "failed": 70,
+    "false_passes": 0,
+    "inconclusive": 30,
+    "seeds": 10,
+    "total": 110
+  },
+  "model_check": {
+    "safe": {
+      "verdict": "PROVED",
+      "states": 16,
+      "edges": 59,
+      "depth": 8,
+      "max_states": 512,
+      "max_depth": 16
+    },
+    "mutant": {
+      "verdict": "VIOLATED",
+      "op": "protocol",
+      "states": 0,
+      "max_states": 512,
+      "max_depth": 16
+    }
+  },
+  "limitations": [
+    "Synthetic capture-level-0 fixtures only; no live agent/model outcomes.",
+    "Single host; no cross-host reproducibility claim.",
+    "Outcomes are deterministic labels for offline comparator evaluation, not agent reliability scores."
+  ]
+}
