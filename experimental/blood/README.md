@@ -4,13 +4,13 @@ Experimental, offline, local-first native implementation of the [Agent-Ready Blo
 
 **Not part of the frozen v1 package.** No changes to `src/`, `schemas/v1/`, `package.json`, `action.yml`, or existing golden fixtures.
 
-## Status (AR-B02 + AR-B03 implemented)
+## Status (AR-B02 + AR-B03 + AR-B04 implemented)
 
 - Native `agent-ready-blood` binary, `caps: [.Stdio, .Env, .Fs]` per [ADR-0057](../../docs/decisions/0057-recorder-storage-capability-and-privacy-boundary.md), pinned to Blood `0.0.26` and `verify` via `package.lock`.
-- Implemented commands: `doctor`, `probe`, `normalize`, `record demo`, `session list|show|events`, `bundle inspect`, `simulate`, `replay`.
+- Implemented commands: `doctor`, `probe`, `normalize`, `record demo`, `session list|show|events`, `bundle inspect`, `simulate`, `replay`, `verify`, `receipt verify`.
 - Canonical `agent-ready.event/0.1` codec, `agent-ready.bundle/0.1` hash-linked journal + CAS payload store with before-persistence metadata-only redaction, and pure strict replay reducer with 14 offline scenario fixtures.
-- 31 native tests including seeded canonicalization properties, `std.sys.MemFs`/fixed clock/`Tasks.Deterministic` probes, `pkg/verify` finite session-lifecycle model, recorder fault/recovery matrix, and replay verdict/determinism checks.
-- Evidence: [AR-B01 capability matrix](../../docs/vnext/blood/AR-B01-capability-matrix.md), [AR-B02 recorder evidence](../../docs/vnext/blood/AR-B02-recorder-evidence.md), [AR-B03 replay evidence](../../docs/vnext/blood/AR-B03-replay-evidence.md).
+- 36 native tests including seeded canonicalization properties, `std.sys.MemFs`/fixed clock/`Tasks.Deterministic` probes, `pkg/verify` finite session-lifecycle model, recorder fault/recovery matrix, replay verdict/determinism checks, and capture-gated assertion/receipt recomputation.
+- Evidence: [AR-B01 capability matrix](../../docs/vnext/blood/AR-B01-capability-matrix.md), [AR-B02 recorder evidence](../../docs/vnext/blood/AR-B02-recorder-evidence.md), [AR-B03 replay evidence](../../docs/vnext/blood/AR-B03-replay-evidence.md), [AR-B04 verification evidence](../../docs/vnext/blood/AR-B04-verification-evidence.md).
 
 ## Build (Windows x86-64, pinned toolchain)
 
@@ -32,6 +32,10 @@ experimental\blood\dist\agent-ready-blood.exe bundle inspect <bundle-dir>
 experimental\blood\dist\agent-ready-blood.exe replay <bundle-dir>
 experimental\blood\dist\agent-ready-blood.exe simulate --list
 experimental\blood\dist\agent-ready-blood.exe simulate success-clean
+
+# Capture-gated verification and unsigned receipt recomputation
+experimental\blood\dist\agent-ready-blood.exe verify <bundle-dir> --receipt-out receipt.json
+experimental\blood\dist\agent-ready-blood.exe receipt verify receipt.json --bundle <bundle-dir>
 
 # 100k-event bounded streaming stress
 powershell -File experimental/blood/scripts/stress.ps1 -Events 100000
