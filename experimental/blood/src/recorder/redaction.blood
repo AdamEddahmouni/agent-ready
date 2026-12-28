@@ -2,7 +2,8 @@ namespace agent_ready_blood.recorder
 
 // Metadata-first redaction: only these payload fields survive before persistence.
 // Free-text args, env values, raw file contents, and unknown keys are dropped.
-pub const ALLOWED_PAYLOAD_KEYS: [str; 26] = [
+pub const ALLOWED_PAYLOAD_KEYS: [str; 28] = [
+    "actor_id",
     "adapter_id",
     "adapter_version",
     "after_digest",
@@ -24,6 +25,7 @@ pub const ALLOWED_PAYLOAD_KEYS: [str; 26] = [
     "reason",
     "request_ref",
     "resource",
+    "result_ref",
     "ruleset_version",
     "scope",
     "subject_digest",
@@ -50,7 +52,7 @@ pub const ENVELOPE_KEYS: [str; 15] = [
 ]
 
 priv fn allowed_key(key: str) -> bool {
-    for i in 0..26 {
+    for i in 0..28 {
         if ALLOWED_PAYLOAD_KEYS[i] == key {
             return true
         }

@@ -4,13 +4,13 @@ Experimental, offline, local-first native implementation of the [Agent-Ready Blo
 
 **Not part of the frozen v1 package.** No changes to `src/`, `schemas/v1/`, `package.json`, `action.yml`, or existing golden fixtures.
 
-## Status (AR-B02 implemented)
+## Status (AR-B02 + AR-B03 implemented)
 
 - Native `agent-ready-blood` binary, `caps: [.Stdio, .Env, .Fs]` per [ADR-0057](../../docs/decisions/0057-recorder-storage-capability-and-privacy-boundary.md), pinned to Blood `0.0.26` and `verify` via `package.lock`.
-- Implemented commands: `doctor`, `probe`, `normalize`, `record demo`, `session list|show|events`, `bundle inspect`.
-- Canonical `agent-ready.event/0.1` codec and `agent-ready.bundle/0.1` hash-linked journal + content-addressed payload store, with before-persistence metadata-only redaction.
-- 27 native tests including seeded canonicalization properties, `std.sys.MemFs`/fixed clock/`Tasks.Deterministic` probes, `pkg/verify` finite session-lifecycle model, and recorder fault/recovery matrix.
-- Evidence: [AR-B01 capability matrix](../../docs/vnext/blood/AR-B01-capability-matrix.md), [AR-B02 recorder evidence](../../docs/vnext/blood/AR-B02-recorder-evidence.md).
+- Implemented commands: `doctor`, `probe`, `normalize`, `record demo`, `session list|show|events`, `bundle inspect`, `simulate`, `replay`.
+- Canonical `agent-ready.event/0.1` codec, `agent-ready.bundle/0.1` hash-linked journal + CAS payload store with before-persistence metadata-only redaction, and pure strict replay reducer with 14 offline scenario fixtures.
+- 31 native tests including seeded canonicalization properties, `std.sys.MemFs`/fixed clock/`Tasks.Deterministic` probes, `pkg/verify` finite session-lifecycle model, recorder fault/recovery matrix, and replay verdict/determinism checks.
+- Evidence: [AR-B01 capability matrix](../../docs/vnext/blood/AR-B01-capability-matrix.md), [AR-B02 recorder evidence](../../docs/vnext/blood/AR-B02-recorder-evidence.md), [AR-B03 replay evidence](../../docs/vnext/blood/AR-B03-replay-evidence.md).
 
 ## Build (Windows x86-64, pinned toolchain)
 
@@ -27,6 +27,11 @@ cmd /c 'experimental\blood\dist\agent-ready-blood.exe normalize < experimental\b
 # Record and independently inspect a synthetic sealed bundle
 experimental\blood\dist\agent-ready-blood.exe record demo --output <bundle-dir>
 experimental\blood\dist\agent-ready-blood.exe bundle inspect <bundle-dir>
+
+# Strict replay and pure offline scenario simulation
+experimental\blood\dist\agent-ready-blood.exe replay <bundle-dir>
+experimental\blood\dist\agent-ready-blood.exe simulate --list
+experimental\blood\dist\agent-ready-blood.exe simulate success-clean
 
 # 100k-event bounded streaming stress
 powershell -File experimental/blood/scripts/stress.ps1 -Events 100000

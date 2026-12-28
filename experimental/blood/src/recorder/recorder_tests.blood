@@ -5,7 +5,7 @@ test "sealed demo bundle reloads independently and is deterministic" {
         let manifest_a = seal_demo("/bundle-a", false)?
         let segment_a = read_bundle_text("/bundle-a", SEGMENT_PATH)?
         let report_a = inspect_bundle("/bundle-a")
-        assert report_a == "{\"verdict\":\"ok\",\"events\":12,\"root_digest\":\"sha256:66e0ac65ef8806b685b93974fcf43d64202dc4bfee5be1d80753c07659da79f2\"}"
+        assert report_a == "{\"verdict\":\"ok\",\"events\":12,\"root_digest\":\"sha256:bb3de69a7fd142d47c2ce72deccae30246a2a371e09973e8f34b28b3e3ab29fc\"}"
         let manifest_b = seal_demo("/bundle-b", false)?
         assert manifest_b == manifest_a
         assert read_bundle_text("/bundle-b", SEGMENT_PATH)? == segment_a

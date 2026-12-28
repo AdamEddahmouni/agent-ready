@@ -161,6 +161,67 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std
         }
         return 1u8
     }
+    if command == "simulate" {
+        if has_flag(args, "--list") {
+            let all = agent_ready_blood.replay.all_scenarios()
+            for i in 0..all.len() {
+                std.sys.Stdio.write_out("{\"id\":\"${all[i].id}\",\"expected_verdict\":\"${all[i].expected_verdict}\"}\n")?
+            }
+            return 0u8
+        }
+        if args.len() < 2 {
+            std.sys.Stdio.eprintln("usage: agent-ready-blood simulate <scenario-id> | --list")
+            return 2u8
+        }
+        let result = agent_ready_blood.replay.run_scenario(args[1])
+        if result is .Some(r) {
+            let expected = agent_ready_blood.replay.find_scenario(args[1].clone())
+            let exp = ""
+            if expected is .Some(s) {
+                exp = s.expected_verdict
+            }
+            std.sys.Stdio.write_out("{\"scenario\":\"${args[1]}\",\"expected_verdict\":\"$exp\",\"result\":${agent_ready_blood.replay.replay_json(r)}}\n")?
+            if r.verdict == exp {
+                return 0u8
+            }
+            return 1u8
+        }
+        std.sys.Stdio.eprintln("simulate: unknown scenario")
+        return 2u8
+    }
+    if command == "replay" {
+        if args.len() < 2 {
+            std.sys.Stdio.eprintln("usage: agent-ready-blood replay <bundle-dir> [--strict]")
+            return 2u8
+        }
+        let dir = args[1]
+        let segment = agent_ready_blood.recorder.read_bundle_text(dir, agent_ready_blood.recorder.SEGMENT_PATH) catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("replay: segment missing")
+                return 10u8
+            }
+            std.Malformed { .. } => {
+                std.sys.Stdio.eprintln("replay: segment not UTF-8")
+                return 1u8
+            }
+            agent_ready_blood.recorder.RecorderError { reason } => {
+                std.sys.Stdio.eprintln("replay: $reason")
+                return 2u8
+            }
+        }
+        let result = agent_ready_blood.replay.replay_segment(segment, 0u64, 10000u64)
+        std.sys.Stdio.write_out("${agent_ready_blood.replay.replay_json(result)}\n")?
+        if result.verdict == "PASS" {
+            return 0u8
+        }
+        if result.verdict == "FAIL" || result.verdict == "ERROR" {
+            return 1u8
+        }
+        if result.verdict == "CANCELLED" {
+            return 4u8
+        }
+        return 3u8
+    }
     if command == "session" {
         if args.len() < 2 {
             std.sys.Stdio.eprintln("usage: agent-ready-blood session <list|show|events> --root <dir>")
