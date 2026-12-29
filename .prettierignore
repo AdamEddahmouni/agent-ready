@@ -17,3 +17,5 @@ research/phase1-benchmark/fixtures/**/plan.json
 experimental/blood/tests/fixtures/
 # Cross-language assurance conformance corpus is byte-exact data.
 compatibility/assurance/
+# Generated AR-B09 evaluation report is checked byte-for-byte by eval:assurance:offline --check.
+research/assurance/offline-evaluation-report.json
