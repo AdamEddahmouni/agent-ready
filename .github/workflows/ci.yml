@@ -44,6 +44,15 @@ jobs:
       - name: Check Blood assurance offline boundary and compatibility corpus
         run: pnpm check:blood-assurance
 
+      - name: TypeScript assurance conformance shim
+        run: pnpm conformance:assurance:ts
+
+      - name: AR-B09 offline evaluation report check
+        run: pnpm eval:assurance:offline -- --check
+
+      - name: Check UTF-8 Markdown integrity
+        run: pnpm check:utf8-docs
+
       - name: Lint
         run: pnpm lint
 

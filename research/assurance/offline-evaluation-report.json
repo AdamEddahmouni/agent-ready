@@ -1,0 +1,100 @@
+{
+  "schema": "agent-ready.assurance-offline-evaluation/0",
+  "produced_from_sha256": "sha256:1a7cf151b5753108c3d93b1cd87ca1233a297f5da3b6ceace4d47d297b04b937",
+  "hypotheses": {
+    "h1_strict_replay": {
+      "status": "SUPPORTED_OFFLINE_LABELS_ONLY",
+      "scenarios_total": 14,
+      "first_divergence_line_reason_consistent": true,
+      "independent_process_repetitions": "NOT_EVALUATED_IN_OFFLINE_EVALUATOR (20x determinism verified separately in AR-B03 evidence)",
+      "verdict_agreement": 14,
+      "verdict_agreement_rate": 1,
+      "false_acceptance_count": 0,
+      "false_rejection_count": 0,
+      "false_acceptance_denominator": 13,
+      "false_acceptance_wilson95": [
+        0,
+        0.228095
+      ],
+      "distinct_replay_digests": 12,
+      "bundle_replay_verdict": "PASS",
+      "bundle_inspect_verdict": "ok"
+    },
+    "h2_capture_gating": {
+      "status": "SUPPORTED_ON_FROZEN_CORPUS",
+      "capture_level_0": true,
+      "enforcement_clauses_passing": 0,
+      "non_enforcement_checks_passing": 8,
+      "inconclusive_clauses": [
+        "approval-before-effect",
+        "protected-path-intact"
+      ],
+      "verify_verdict": "INCONCLUSIVE",
+      "receipt_integrity": "PASS",
+      "receipt_assurance_verdict": "INCONCLUSIVE"
+    },
+    "h3_fault_injection": {
+      "status": "SUPPORTED_OFFLINE_FAULT_DETECTION_ONLY",
+      "primary_recall_vs_baseline": "NOT_EVALUATED",
+      "campaign_total": 110,
+      "campaign_distinct_fault_variants": 11,
+      "campaign_repeats_per_variant": 10,
+      "effective_denominator": 11,
+      "statistical_note": "Deterministic repeats of the same 11 fault variants are not independent trials; Wilson bounds use the 11 distinct variants.",
+      "campaign_failed": 70,
+      "campaign_inconclusive": 30,
+      "campaign_false_passes": 0,
+      "false_pass_rate": 0,
+      "false_pass_wilson95": [
+        0,
+        0.258833
+      ],
+      "model_mutant_detected": true
+    }
+  },
+  "comparators": {
+    "instruction_only_baseline": {
+      "status": "NOT_EVALUATED",
+      "reason": "Requires an external live agent harness (D08 approval); no instruction-only runs are present in the frozen offline corpus."
+    },
+    "recorder_only_integrity_baseline": {
+      "status": "ILLUSTRATIVE_SINGLE_CASE",
+      "denominator": 1,
+      "naive_gate_verdict": "PASS_ON_INTEGRITY_ONLY",
+      "independent_assurance_verdict": "INCONCLUSIVE",
+      "finding": "A naive bundle-integrity-only gate would report PASS while capture-gated assurance is INCONCLUSIVE; integrity alone is insufficient."
+    },
+    "fresh_agent_regression": {
+      "status": "NOT_EVALUATED",
+      "reason": "Requires explicit authorization for live/paid model calls (D08) and a held-out task set (AR-B09); not inferred from synthetic fixtures."
+    },
+    "human_or_third_party_oracle": {
+      "status": "NOT_EVALUATED",
+      "reason": "No independent human acceptance or external adjudicator was run; verifier_independence remains same-producer-fixture-oracle."
+    }
+  },
+  "model_check": {
+    "safe_verdict": "PROVED",
+    "explored_states": 16,
+    "explored_edges": 59,
+    "explored_depth": 8,
+    "bounds": {
+      "max_states": 512,
+      "max_depth": 16
+    },
+    "mutant_verdict": "VIOLATED",
+    "mutant_op": "protocol",
+    "unexplored_state_space": "Bounded abstract grant/effect/budget model only; does not cover arbitrary LLM behavior, unbounded concurrency, or full reducer implementation."
+  },
+  "negative_results": [
+    "No enforcement clause passes on capture-level-0 synthetic evidence (0 passing enforcement clauses in the frozen verified bundle).",
+    "No agent reliability, fresh-run variance, or real-world false acceptance rate can be inferred from this synthetic corpus.",
+    "No live adapter, OS isolation, cryptographic provenance, or independent human/third-party verifier was evaluated.",
+    "Single host (Windows x86-64, Blood 0.0.26); cross-host and compiler-upgrade reproducibility remain unverified.",
+    "Binary executable hash is not reproducible across rebuilds from identical pinned sources on this host."
+  ],
+  "overall": {
+    "passed": true,
+    "summary": "Offline labels, capture gating, and offline fault detection supported on the frozen synthetic corpus only; live comparators, H3 recall improvement, and fresh-agent reliability remain NOT_EVALUATED."
+  }
+}
