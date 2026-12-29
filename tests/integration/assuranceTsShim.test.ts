@@ -151,6 +151,7 @@ describe("TypeScript assurance conformance shim", () => {
       manifestPath,
       readFileSync(manifestPath, "utf8")
         .replace('"event_count":12', '"event_count":0')
+        .replace('"status":"sealed"', '"status":"draft"')
         .replace(
           "sha256:bb3de69a7fd142d47c2ce72deccae30246a2a371e09973e8f34b28b3e3ab29fc",
           GENESIS_ROOT,
@@ -160,6 +161,7 @@ describe("TypeScript assurance conformance shim", () => {
     const result = verifyCorpus(dir);
     expect(result.problems).toContain("empty-segment-rejected");
     expect(result.problems).toContain("bundle-nonempty-segment-required");
+    expect(result.problems).toContain("bundle-manifest-sealed");
     expect(result.ok).toBe(false);
   });
 });
