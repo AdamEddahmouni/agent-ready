@@ -4,7 +4,7 @@ Last updated: 2026-12-28 · Owner: autonomous principal engineer · Maintainer: 
 
 ## Objective / selected work packages
 
-Execute `Agent-Ready-Blood-Master-Roadmap.md` (archived at [AGENT-READY-BLOOD-MASTER-ROADMAP.md](AGENT-READY-BLOOD-MASTER-ROADMAP.md)) in staged, independently verified increments. Completed: AR-B00 (baseline/ADRs), AR-B01 (Blood probes/native foundation), AR-B02 (recorder MVP), AR-B03 (strict replay/simulated world), AR-B04 (verification v0/receipts), AR-B05 (property/fault/model-check robustness), AR-B06 (offline preview qualification), AR-B09 offline evaluator/TypeScript conformance shim and resource benchmark, plus independent-review remediation. Next gated work: AR-B07+ (issue #113…#117).
+Execute `Agent-Ready-Blood-Master-Roadmap.md` (archived at [AGENT-READY-BLOOD-MASTER-ROADMAP.md](AGENT-READY-BLOOD-MASTER-ROADMAP.md)) in staged, independently verified increments. Completed: AR-B00 (baseline/ADRs), AR-B01 (Blood probes/native foundation), AR-B02 (recorder MVP), AR-B03 (strict replay/simulated world), AR-B04 (verification v0/receipts), AR-B05 (property/fault/model-check robustness), AR-B06 (offline preview qualification), AR-B06 diff/session compare, AR-B09 offline evaluator/TypeScript conformance shim and resource benchmark, plus independent-review remediation. Next gated work: AR-B07+ (issue #113…#117).
 
 ## Repository / branch / HEAD / worktree status
 
@@ -33,7 +33,7 @@ Execute `Agent-Ready-Blood-Master-Roadmap.md` (archived at [AGENT-READY-BLOOD-MA
 
 ## What works (evidence-linked)
 
-- Native offline core: 50 Blood tests, 0 lint findings, `blood check/test/lint/build --offline --read-only-store`, 14 offline scenarios, 11-kind fault campaign (1,100 cases, 0 false passes), 3,000 seeded cases, 16-state proven bounded protocol model with mutation gate.
+- Native offline core: 57 Blood tests, 0 lint findings, `blood check/test/lint/build --offline --read-only-store`, 14 offline scenarios, 11-kind fault campaign (1,100 cases, 0 false passes), 3,000 seeded cases, 16-state proven bounded protocol model with mutation gate.
 - Strict schema validation, metadata-first redaction (closed `reason` vocabulary + bounded `path`/metadata grammar + secret-pattern screening), hash-linked NDJSON journal, content-addressed blobs, atomic manifest, safe path checks, evidence-based enforcement gating, unsigned receipt with full-field recomputation.
 - Clean-room reproduction (`experimental/blood/scripts/cleanroom.ps1`) byte-exact against `compatibility/assurance/v0`, 20x determinism, 0 secret canary hits.
 - 100k-event streaming normalize: 100,000/100,000 lines, 1,647 ms pure binary, 50.52 MB sampled peak working set.

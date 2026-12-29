@@ -1,4 +1,4 @@
-# AR-B02 � Flight recorder MVP: evidence pack
+# AR-B02 — Flight recorder MVP: evidence pack
 
 Date: 2026-12-28 · Status: implemented and measured on Windows x86-64 with Blood 0.0.26; PR pending review.
 Specifications: [event format 0.1](specs/event-0.1.md), [bundle format 0.1](specs/bundle-0.1.md); [ADR-0057](../../decisions/0057-recorder-storage-capability-and-privacy-boundary.md).
