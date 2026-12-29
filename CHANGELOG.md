@@ -28,6 +28,16 @@ All notable changes to Agent-Ready are documented here. The project follows
   include `scope` and `truncated` in JSON, and the CLI reference distinguishes
   oversized declared sources from skipped discovered files.
 
+### Experimental: parallel Blood-native assurance surface (AR-B00–B06, AR-B09 offline)
+
+> Separate, additive experimental surface only. The stable `agent-ready` CLI, `agent-ready.yaml` v1 schema, diagnostics, exit codes, adapter-output corpora, GitHub Action, and npm `latest` package are unchanged. No tag, release, or installer has been published.
+
+- **Native core (`experimental/blood/`):** pinned Blood `0.0.26` (`#2be6ca2d`, `std-store-0.0.26-99ce75448415`, LLVM 23.1.7) with `verify` pinned by `package.lock`; compile-time capabilities `[.Stdio, .Env, .Fs]` only. Separate `agent-ready-blood` executable with `doctor`, `probe`, `normalize`, `record demo`, `session list|show|events`, `bundle inspect`, `simulate`, `replay`, `verify`, `receipt verify`, `test --campaign`, and `model-check`.
+- **Versioned formats and corpus:** `agent-ready.event/0.1`, `bundle/0.1`, `replay/0.1`, `receipt/0.1`, and byte-exact `compatibility/assurance/v0/` for independent cross-language conformance.
+- **Evidence semantics:** strict per-kind event validation, canonical SHA-256 digests, hash-linked NDJSON journal + CAS blobs, case-folded before-persistence redaction with closed reason vocabulary and bounded path grammar, manifest-bound strict replay with 14 scenarios, 10 capture-gated assertions, full-field unsigned receipt recomputation, 11-kind fault campaign, 3,000 seeded cases, and bounded `pkg/verify` model checking. Enforcement PASS is impossible in 0.1 without a qualified capture trust anchor; `INCONCLUSIVE` never passes.
+- **Research and CI:** frozen offline evaluation dataset and report (`research/assurance/`), independent TypeScript conformance shim (`pnpm conformance:assurance:ts`), offline evaluator (`pnpm eval:assurance:offline -- --check`), measured resource profile (`experimental/blood/scripts/benchmark.ps1`), and CI checks for offline boundary (`pnpm check:blood-assurance`) and UTF-8 Markdown integrity (`pnpm check:utf8-docs`).
+- **Decisions and evidence:** ADRs 0054–0058, baseline/capability/evidence packs `AR-B00`–`AR-B06` under `docs/vnext/blood/`, maintained [HANDOFF.md](docs/vnext/blood/HANDOFF.md), and milestone issues #113–#117. All confirmed defects from four independent read-only audits are closed with regression tests. Live adapters, pilots, fresh-agent benchmarks, transactions, policy, and release publication remain gated on maintainer approvals D07–D12.
+
 ## 0.7.0 - 2026-11-20
 
 ### Added
