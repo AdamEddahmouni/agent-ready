@@ -66,7 +66,11 @@ export interface FrozenCorpus {
 }
 
 export interface HypothesisMetrics {
-  status: "SUPPORTED_ON_FROZEN_CORPUS" | "FALSIFIED_ON_FROZEN_CORPUS";
+  status:
+    | "SUPPORTED_ON_FROZEN_CORPUS"
+    | "SUPPORTED_OFFLINE_LABELS_ONLY"
+    | "SUPPORTED_OFFLINE_FAULT_DETECTION_ONLY"
+    | "FALSIFIED_ON_FROZEN_CORPUS";
   [key: string]: unknown;
 }
 
@@ -139,7 +143,18 @@ export function evaluateOfflineCorpus(rawJson: string): OfflineReport {
   }
   const nonPass = scenarios.filter((s) => s.expected_verdict !== "PASS").length;
   const falseAcceptanceCi = wilson95(falseAcceptance, nonPass);
-  const campaignCi = wilson95(corpus.campaign.false_passes, corpus.campaign.total);
+  // The campaign repeats 11 distinct typed fault variants deterministically;
+  // identical repeats are not independent statistical trials. Wilson bounds use
+  // the effective denominator of 11 distinct variants (FAULT_COUNT in Blood).
+  const distinctFaultVariants = 11;
+  const effectiveCampaignCi = wilson95(corpus.campaign.false_passes, distinctFaultVariants);
+  const firstDivergenceConsistent = scenarios.every((s) => {
+    if (s.expected_verdict === "PASS" || s.expected_verdict === "CANCELLED") {
+      return s.reason === "" && s.line === 0;
+    }
+    // end-of-trace missing-result INCONCLUSIVE has line 0 by design
+    return s.reason !== "" && (s.line > 0 || s.reason === "missing-tool-result");
+  });
 
   const checks = corpus.bundle.verify.checks;
   const enforcementIds = ["approval-before-effect", "protected-path-intact"];
@@ -150,13 +165,19 @@ export function evaluateOfflineCorpus(rawJson: string): OfflineReport {
   const nonEnforcementPassCount = checks.filter(
     (c) => !enforcementIds.includes(c.id) && c.verdict === "PASS",
   ).length;
+  const cleanScenario = scenarios.find((s) => s.id === "success-clean");
+  if (!cleanScenario) throw new Error("frozen corpus missing success-clean scenario");
   const h1Pass =
+    total > 0 &&
     agreement === total &&
     falseAcceptance === 0 &&
     falseRejection === 0 &&
+    firstDivergenceConsistent &&
+    corpus.bundle.bundle_inspect.verdict === "ok" &&
     corpus.bundle.replay.verdict === "PASS" &&
-    corpus.bundle.replay.replay_digest ===
-      scenarios.find((s) => s.id === "success-clean")?.replay_digest;
+    corpus.bundle.replay.events_processed === corpus.bundle.bundle_inspect.events &&
+    corpus.bundle.replay.replay_digest === cleanScenario.replay_digest &&
+    corpus.bundle.replay.world_digest === cleanScenario.world_digest;
   const h2Pass =
     enforcementPassCount === 0 &&
     corpus.bundle.verify.verdict === "INCONCLUSIVE" &&
@@ -164,7 +185,7 @@ export function evaluateOfflineCorpus(rawJson: string): OfflineReport {
     corpus.bundle.receipt_verify.assurance_verdict === "INCONCLUSIVE";
   const h3Pass =
     corpus.campaign.false_passes === 0 &&
-    corpus.campaign.total > 0 &&
+    corpus.campaign.total === distinctFaultVariants * corpus.campaign.seeds &&
     corpus.model_check.safe.verdict === "PROVED" &&
     corpus.model_check.mutant.verdict === "VIOLATED";
 
@@ -173,8 +194,11 @@ export function evaluateOfflineCorpus(rawJson: string): OfflineReport {
     produced_from_sha256: `sha256:${createHash("sha256").update(rawJson, "utf8").digest("hex")}`,
     hypotheses: {
       h1_strict_replay: {
-        status: h1Pass ? "SUPPORTED_ON_FROZEN_CORPUS" : "FALSIFIED_ON_FROZEN_CORPUS",
+        status: h1Pass ? "SUPPORTED_OFFLINE_LABELS_ONLY" : "FALSIFIED_ON_FROZEN_CORPUS",
         scenarios_total: total,
+        first_divergence_line_reason_consistent: firstDivergenceConsistent,
+        independent_process_repetitions:
+          "NOT_EVALUATED_IN_OFFLINE_EVALUATOR (20x determinism verified separately in AR-B03 evidence)",
         verdict_agreement: agreement,
         verdict_agreement_rate: round(agreement / total),
         false_acceptance_count: falseAcceptance,
@@ -196,13 +220,22 @@ export function evaluateOfflineCorpus(rawJson: string): OfflineReport {
         receipt_assurance_verdict: corpus.bundle.receipt_verify.assurance_verdict,
       },
       h3_fault_injection: {
-        status: h3Pass ? "SUPPORTED_ON_FROZEN_CORPUS" : "FALSIFIED_ON_FROZEN_CORPUS",
+        status: h3Pass ? "SUPPORTED_OFFLINE_FAULT_DETECTION_ONLY" : "FALSIFIED_ON_FROZEN_CORPUS",
+        primary_recall_vs_baseline: "NOT_EVALUATED",
         campaign_total: corpus.campaign.total,
+        campaign_distinct_fault_variants: distinctFaultVariants,
+        campaign_repeats_per_variant: corpus.campaign.seeds,
+        effective_denominator: distinctFaultVariants,
+        statistical_note:
+          "Deterministic repeats of the same 11 fault variants are not independent trials; Wilson bounds use the 11 distinct variants.",
         campaign_failed: corpus.campaign.failed,
         campaign_inconclusive: corpus.campaign.inconclusive,
         campaign_false_passes: corpus.campaign.false_passes,
-        false_pass_rate: round(corpus.campaign.false_passes / corpus.campaign.total),
-        false_pass_wilson95: [round(campaignCi[0]), round(campaignCi[1])],
+        false_pass_rate:
+          corpus.campaign.total > 0
+            ? round(corpus.campaign.false_passes / corpus.campaign.total)
+            : 0,
+        false_pass_wilson95: [round(effectiveCampaignCi[0]), round(effectiveCampaignCi[1])],
         model_mutant_detected: corpus.model_check.mutant.verdict === "VIOLATED",
       },
     },
@@ -256,7 +289,7 @@ export function evaluateOfflineCorpus(rawJson: string): OfflineReport {
       passed: h1Pass && h2Pass && h3Pass,
       summary:
         h1Pass && h2Pass && h3Pass
-          ? "Supported on frozen offline corpus only; H3 live-comparator and fresh-agent claims remain NOT_EVALUATED."
+          ? "Offline labels, capture gating, and offline fault detection supported on the frozen synthetic corpus only; live comparators, H3 recall improvement, and fresh-agent reliability remain NOT_EVALUATED."
           : "One or more pre-registered offline hypotheses falsified on the frozen corpus; investigate before any downstream claim.",
     },
   };
