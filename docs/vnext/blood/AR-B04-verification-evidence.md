@@ -1,11 +1,11 @@
-# AR-B04 â€” Verification engine v0 / Proof Lab nucleus: evidence pack
+# AR-B04 — Verification engine v0 / Proof Lab nucleus: evidence pack
 
-Date: 2026-12-28 Â· Status: implemented, independently reviewed, and remediated on Windows x86-64 with Blood 0.0.26.
+Date: 2026-12-28 · Status: implemented, independently reviewed, and remediated on Windows x86-64 with Blood 0.0.26.
 Specification: [receipt format 0.1](specs/receipt-0.1.md); governed by [ADR-0055](../../decisions/0055-assurance-format-versioning-and-canonical-integrity.md).
 
 ## Implemented components
 
-- `experimental/blood/src/verify/assertions.blood`: 10 fixed assertions with typed `PASS/FAIL/INCONCLUSIVE/ERROR/SKIPPED/CANCELLED` outcomes, explicit `observation` requirements, stable reasons, first-divergence line numbers, evidence references, canonical `outcomes_digest`, and fail-closed aggregate gate. Enforcement clauses derive from event-level `origin`, grant, and evidence fields â€” never from a manifest integer alone; a claimed `capture_level >= 2` without supporting events yields `capture-level-claim-unsupported` (`INCONCLUSIVE`).
+- `experimental/blood/src/verify/assertions.blood`: 10 fixed assertions with typed `PASS/FAIL/INCONCLUSIVE/ERROR/SKIPPED/CANCELLED` outcomes, explicit `observation` requirements, stable reasons, first-divergence line numbers, evidence references, canonical `outcomes_digest`, and fail-closed aggregate gate. Enforcement clauses derive from event-level `origin`, grant, and evidence fields — never from a manifest integer alone; a claimed `capture_level >= 2` without supporting events yields `capture-level-claim-unsupported` (`INCONCLUSIVE`).
 - `experimental/blood/src/verify/receipt.blood`: unsigned locally verifiable receipt binding and verifying **every** body field against the clean bundle and fixed profile, separating `receipt_integrity` from recomputed `assurance_verdict`.
 - CLI: `verify <bundle-dir> [--receipt-out <file>] [--candidate <digest>] [--policy <digest>] [--verifier <digest>] [--budget <n>]` and `receipt verify <receipt-file> --bundle <dir> [--candidate <digest>] [--policy <digest>] [--verifier <digest>] [--budget <n>]`. Unknown flags are rejected (exit 2).
 
@@ -16,22 +16,22 @@ powershell -File experimental/blood/scripts/build.ps1
   blood check/test/lint/build --offline --read-only-store -> passed=50 failed=0 skipped=0 refused=0; 0 lint findings (benign advice only)
 ```
 
-## Assertion Ã— verdict matrix (50 native tests across the core)
+## Assertion × verdict matrix (50 native tests across the core)
 
-| Family / clause          | PASS branch                                                                                            | FAIL / INCONCLUSIVE / ERROR branch                                                                                       |
-| ------------------------ | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `unique-event-ids`       | clean sealed bundle (PASS)                                                                             | duplicate event id (FAIL)                                                                                                |
-| `monotone-sequence`      | contiguous sequence (PASS)                                                                             | sequence mismatch (FAIL)                                                                                                 |
-| `valid-causality`        | causes reference strictly prior events (PASS)                                                          | self-cycle / invalid causal link (FAIL)                                                                                  |
-| `evidence-integrity`     | chain + root + count verified (PASS)                                                                   | tampered event digest (FAIL)                                                                                             |
-| `capture-completeness`   | sealed, no gaps (PASS)                                                                                 | capture gap / incomplete status (INCONCLUSIVE)                                                                           |
-| `required-oracle`        | pinned `fixture-oracle@0.1` PASS on candidate digest (PASS)                                            | conflicting, missing, or wrong-subject oracle (FAIL/INCONCLUSIVE)                                                        |
-| `budget-respected`       | logical time within budget (PASS)                                                                      | `--budget 5` (FAIL)                                                                                                      |
-| `retry-bounded`          | attempts <= 2 (PASS)                                                                                   | retry-budget-exceeded (FAIL)                                                                                             |
-| `approval-before-effect` | observed mediated grant before mediated effect (PASS); level 0 â†’ `insufficient-mediated-observation` | unapproved mediated effect (FAIL); claimed level 2 without evidence â†’ `capture-level-claim-unsupported` (INCONCLUSIVE) |
-| `protected-path-intact`  | observed independent FS evidence (PASS); level 0 â†’ `insufficient-independent-fs`                     | protected-path mutation (FAIL); claimed level 2 without evidence â†’ INCONCLUSIVE                                        |
-| Aggregate gate           | all clauses PASS â†’ PASS                                                                              | any FAIL/ERROR/INCONCLUSIVE/SKIPPED â†’ non-PASS                                                                         |
-| Receipt recheck          | every body field verified against recomputation â†’ `receipt_integrity: PASS`                          | changed candidate/policy/verifier/base/checks/limitations/signature or forged body â†’ `INVALID` with stable diagnostic  |
+| Family / clause          | PASS branch                                                                                          | FAIL / INCONCLUSIVE / ERROR branch                                                                                     |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `unique-event-ids`       | clean sealed bundle (PASS)                                                                           | duplicate event id (FAIL)                                                                                              |
+| `monotone-sequence`      | contiguous sequence (PASS)                                                                           | sequence mismatch (FAIL)                                                                                               |
+| `valid-causality`        | causes reference strictly prior events (PASS)                                                        | self-cycle / invalid causal link (FAIL)                                                                                |
+| `evidence-integrity`     | chain + root + count verified (PASS)                                                                 | tampered event digest (FAIL)                                                                                           |
+| `capture-completeness`   | sealed, no gaps (PASS)                                                                               | capture gap / incomplete status (INCONCLUSIVE)                                                                         |
+| `required-oracle`        | pinned `fixture-oracle@0.1` PASS on candidate digest (PASS)                                          | conflicting, missing, or wrong-subject oracle (FAIL/INCONCLUSIVE)                                                      |
+| `budget-respected`       | logical time within budget (PASS)                                                                    | `--budget 5` (FAIL)                                                                                                    |
+| `retry-bounded`          | attempts <= 2 (PASS)                                                                                 | retry-budget-exceeded (FAIL)                                                                                           |
+| `approval-before-effect` | observed mediated grant before mediated effect (PASS); level 0 → `insufficient-mediated-observation` | unapproved mediated effect (FAIL); claimed level 2 without evidence → `capture-level-claim-unsupported` (INCONCLUSIVE) |
+| `protected-path-intact`  | observed independent FS evidence (PASS); level 0 → `insufficient-independent-fs`                     | protected-path mutation (FAIL); claimed level 2 without evidence → INCONCLUSIVE                                        |
+| Aggregate gate           | all clauses PASS → PASS                                                                              | any FAIL/ERROR/INCONCLUSIVE/SKIPPED → non-PASS                                                                         |
+| Receipt recheck          | every body field verified against recomputation → `receipt_integrity: PASS`                          | changed candidate/policy/verifier/base/checks/limitations/signature or forged body → `INVALID` with stable diagnostic  |
 
 ## Measured CLI demo
 
