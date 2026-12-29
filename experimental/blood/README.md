@@ -7,10 +7,10 @@ Experimental, offline, local-first native implementation of the [Agent-Ready Blo
 ## Status (AR-B02 through AR-B05 implemented)
 
 - Native `agent-ready-blood` binary, `caps: [.Stdio, .Env, .Fs]` per [ADR-0057](../../docs/decisions/0057-recorder-storage-capability-and-privacy-boundary.md), pinned to Blood `0.0.26` and `verify` via `package.lock`.
-- Implemented commands: `doctor`, `probe`, `normalize`, `record demo`, `session list|show|events`, `bundle inspect`, `simulate`, `replay`, `verify`, `receipt verify`, `test --campaign`, `model-check`.
+- Implemented commands: `doctor`, `probe`, `normalize`, `record demo`, `session list|show|events`, `bundle inspect`, `diff`, `session list|show|events|compare`, `simulate`, `replay`, `verify`, `receipt verify`, `test --campaign`, `model-check`.
 - Canonical `agent-ready.event/0.1` codec, `agent-ready.bundle/0.1` hash-linked journal + CAS payload store with before-persistence metadata-only redaction, and pure strict replay reducer with 14 offline scenario fixtures.
-- 43 native tests including seeded canonicalization properties, `std.sys.MemFs`/fixed clock/`Tasks.Deterministic` probes, `pkg/verify` finite models, recorder fault/recovery matrix, replay verdict/determinism checks, capture-gated assertion/receipt recomputation, 11-kind fault campaign, and bounded model checking with mutation gate.
-- Evidence: [AR-B01 capability matrix](../../docs/vnext/blood/AR-B01-capability-matrix.md), [AR-B02 recorder evidence](../../docs/vnext/blood/AR-B02-recorder-evidence.md), [AR-B03 replay evidence](../../docs/vnext/blood/AR-B03-replay-evidence.md), [AR-B04 verification evidence](../../docs/vnext/blood/AR-B04-verification-evidence.md), [AR-B05 robustness evidence](../../docs/vnext/blood/AR-B05-robustness-evidence.md).
+- 57 native tests including seeded canonicalization properties, `std.sys.MemFs`/fixed clock/`Tasks.Deterministic` probes, `pkg/verify` finite models, recorder fault/recovery matrix, replay verdict/determinism checks, capture-gated assertion/receipt recomputation, 11-kind fault campaign, and bounded model checking with mutation gate.
+- Evidence: [AR-B01 capability matrix](../../docs/vnext/blood/AR-B01-capability-matrix.md), [AR-B02 recorder evidence](../../docs/vnext/blood/AR-B02-recorder-evidence.md), [AR-B03 replay evidence](../../docs/vnext/blood/AR-B03-replay-evidence.md), [AR-B04 verification evidence](../../docs/vnext/blood/AR-B04-verification-evidence.md), [AR-B05 robustness evidence](../../docs/vnext/blood/AR-B05-robustness-evidence.md), [AR-B06 diff/session compare evidence](../../docs/vnext/blood/AR-B06-diff-compare-evidence.md).
 
 ## Build (Windows x86-64, pinned toolchain)
 
