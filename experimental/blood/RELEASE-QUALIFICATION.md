@@ -1,6 +1,6 @@
-# Agent-Ready Blood native preview â€” release qualification record (AR-B06)
+# Agent-Ready Blood native preview — release qualification record (AR-B06)
 
-Date: 2026-12-28 Â· Status: **preview qualification only â€” no public tag, release, npm publish, or installer created**. Manual maintainer approval is required before any publication.
+Date: 2026-12-28 · Status: **preview qualification only — no public tag, release, npm publish, or installer created**. Manual maintainer approval is required before any publication.
 
 ## Identity and pins
 
@@ -22,7 +22,7 @@ Binary SHA-256 is **not pinned**: independent review observed differing binary h
 
 ## Format versions and compatibility policy
 
-`agent-ready.event/0.1`, `agent-ready.bundle/0.1`, `agent-ready.replay/0.1`, `agent-ready.receipt/0.1`, `agent-ready.assurance-corpus/0` â€” all experimental `0.x`; breaking changes are permitted until independent implementers and a stability ADR justify `1.0`. Frozen v1 (`schemas/v1/`, CLI, diagnostics, adapter-output corpora, GitHub Action, npm `latest`) is untouched and must pass all legacy gates on every change.
+`agent-ready.event/0.1`, `agent-ready.bundle/0.1`, `agent-ready.replay/0.1`, `agent-ready.receipt/0.1`, `agent-ready.assurance-corpus/0` — all experimental `0.x`; breaking changes are permitted until independent implementers and a stability ADR justify `1.0`. Frozen v1 (`schemas/v1/`, CLI, diagnostics, adapter-output corpora, GitHub Action, npm `latest`) is untouched and must pass all legacy gates on every change.
 
 ## Clean-room evidence
 
@@ -44,7 +44,7 @@ Measured performance on qualified host (sample, not a guarantee):
 ## Limitations and residual risks
 
 - Windows 0.x is experimental upstream; Linux/macOS/ARM64 untested; no cross-host reproducibility claim.
-- Blood is pre-alpha, `std.crypto.sha256` unaudited (integrity-only, not authentication), local hash chain and receipt are unsigned and conditional on a trusted manifest â€” not tamper-proof or cryptographic provenance.
+- Blood is pre-alpha, `std.crypto.sha256` unaudited (integrity-only, not authentication), local hash chain and receipt are unsigned and conditional on a trusted manifest — not tamper-proof or cryptographic provenance.
 - Capture level 0 only: synthetic fixtures; no live adapters, mediation, OS isolation, or enforcement claims.
 - No package manager distribution, installer, or automatic updater; install/uninstall is directory copy/delete.
 - Not independently reproduced by a third party yet; manual maintainer approval required before release.
