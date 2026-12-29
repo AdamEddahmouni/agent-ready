@@ -1,16 +1,16 @@
-# Agent-Ready Blood assurance workstream â€” handoff record
+# Agent-Ready Blood assurance workstream Ã¢â‚¬â€ handoff record
 
-Last updated: 2026-12-28 Â· Owner: autonomous principal engineer Â· Maintainer: Adam Eddahmouni
+Last updated: 2026-12-28 Ã‚Â· Owner: autonomous principal engineer Ã‚Â· Maintainer: Adam Eddahmouni
 
 ## Objective / selected work packages
 
-Execute `Agent-Ready-Blood-Master-Roadmap.md` (archived at [AGENT-READY-BLOOD-MASTER-ROADMAP.md](AGENT-READY-BLOOD-MASTER-ROADMAP.md)) in staged, independently verified increments. Completed: AR-B00 (baseline/ADRs), AR-B01 (Blood probes/native foundation), AR-B02 (recorder MVP), AR-B03 (strict replay/simulated world), AR-B04 (verification v0/receipts), AR-B05 (property/fault/model-check robustness), AR-B06 (offline preview qualification), plus independent-review remediation. Next gated work: AR-B07+ (issue #113â€¦#117).
+Execute `Agent-Ready-Blood-Master-Roadmap.md` (archived at [AGENT-READY-BLOOD-MASTER-ROADMAP.md](AGENT-READY-BLOOD-MASTER-ROADMAP.md)) in staged, independently verified increments. Completed: AR-B00 (baseline/ADRs), AR-B01 (Blood probes/native foundation), AR-B02 (recorder MVP), AR-B03 (strict replay/simulated world), AR-B04 (verification v0/receipts), AR-B05 (property/fault/model-check robustness), AR-B06 (offline preview qualification), AR-B09 offline evaluation corpus/evaluator/TS conformance shim, plus independent-review remediation. Next gated work: AR-B07+ live/pilot/governance packages (issue #113Ã¢â‚¬Â¦#117).
 
 ## Repository / branch / HEAD / worktree status
 
 - Canonical clone: `C:\Users\adame\Development\agent-ready`, origin `https://github.com/AdamEddahmouni/agent-ready.git`, default branch `main` (protected: signatures, linear history, 8 required status checks, enforce admins).
 - Merged PRs: #104 (AR-B00), #105 (AR-B01), #107 (AR-B02/03/04), #108 (AR-B05), #109 (AR-B06), #110 (CI boundary/ADR-0058). #106 and #112 closed as superseded artifacts.
-- Pending PR: #111 (independent-review remediation) â€” see `gh pr checks 111`.
+- Pending PR: #111 (independent-review remediation) Ã¢â‚¬â€ see `gh pr checks 111`.
 - Isolated worktree used for remediation: `C:\Users\adame\AppData\Local\Temp\opencode\remediation-wt` (branch `feat/assurance-review-remediation`).
 
 ## Approved scope and decisions
@@ -48,15 +48,15 @@ Execute `Agent-Ready-Blood-Master-Roadmap.md` (archived at [AGENT-READY-BLOOD-MA
 
 ## Commands actually run / exit codes / test counts
 
-- `powershell -File experimental/blood/scripts/build.ps1` â†’ 50 passed | 0 failed | 0 skipped | 0 refused; lint 0 findings; build + doctor + probe exit 0.
-- `powershell -File experimental/blood/scripts/cleanroom.ps1` â†’ all corpus matches true; 20x determinism 1; canary hits 0; `verify` exit 3 (INCONCLUSIVE), `receipt_verify` exit 3 (`receipt_integrity: PASS`, `assurance_verdict: INCONCLUSIVE`).
-- `npx vitest run --maxWorkers=2` â†’ 82 files passed, 1,173 passed | 2 skipped. `--maxWorkers=2` used locally due to 16 GiB host memory pressure; CI unmodified.
+- `powershell -File experimental/blood/scripts/build.ps1` Ã¢â€ â€™ 50 passed | 0 failed | 0 skipped | 0 refused; lint 0 findings; build + doctor + probe exit 0.
+- `powershell -File experimental/blood/scripts/cleanroom.ps1` Ã¢â€ â€™ all corpus matches true; 20x determinism 1; canary hits 0; `verify` exit 3 (INCONCLUSIVE), `receipt_verify` exit 3 (`receipt_integrity: PASS`, `assurance_verdict: INCONCLUSIVE`).
+- `npx vitest run --maxWorkers=2` Ã¢â€ â€™ 82 files passed, 1,173 passed | 2 skipped. `--maxWorkers=2` used locally due to 16 GiB host memory pressure; CI unmodified.
 - `pnpm format:check`, `pnpm check:action-pins`, `pnpm check:commit-signing`, `pnpm check:blood-assurance`, `pnpm lint`, `pnpm typecheck`, `pnpm conformance:check` (9/9), `pnpm test:package`, `pnpm audit --prod --audit-level=high` all pass.
 
 ## Safety / privacy / compat checks and residual risks
 
 - Compile-time `[.Stdio, .Env, .Fs]`; CI `check:blood-assurance` enforces no `.Net`/`.Process`/FFI/unsafe/network tokens and corpus integrity.
-- Three independent read-only verifications completed; all confirmed critical/high/medium defects from the first two audits remediated with regression tests (PR #111 and PR #123). Third independent verification of PR #123 confirmed all N1–N7 fixes and identified one residual mixed-case secret-marker bypass, fixed in PR #125 with regression test. No open workstream PRs; frozen v1 unchanged.
+- Three independent read-only verifications completed; all confirmed critical/high/medium defects from the first two audits remediated with regression tests (PR #111 and PR #123). Third independent verification of PR #123 confirmed all N1â€“N7 fixes and identified one residual mixed-case secret-marker bypass, fixed in PR #125 with regression test. No open workstream PRs; frozen v1 unchanged.
 - Residual risks documented in [RELEASE-QUALIFICATION.md](../../../experimental/blood/RELEASE-QUALIFICATION.md) and [workstream-register.md](workstream-register.md).
 
 ## Upstream blocker IDs / minimum repro
@@ -65,12 +65,12 @@ No confirmed upstream Blood defect. Non-defect note: `blood map --sig` expects s
 
 ## Reviewer findings / changes fixed / unresolved findings
 
-First independent review: 3 critical + 5 high + medium defects â€” all fixed in PR #111 with regression tests. Second independent review of PR #111 confirmed 1 critical self-asserted-origin enforcement bypass, 2 high (grant identity ignored, empty-bundle replay overflow trap), 1 high (nested/lowercase redaction bypass), and medium residuals (per-kind payload validation, `--seeds 00`, `--verifier`/`--strict`, profile session binding). All fixed in PR #123 with regression tests. Enforcement PASS is impossible in 0.1 without a qualified capture trust anchor; no real adapter or OS isolation exists yet.
+First independent review: 3 critical + 5 high + medium defects Ã¢â‚¬â€ all fixed in PR #111 with regression tests. Second independent review of PR #111 confirmed 1 critical self-asserted-origin enforcement bypass, 2 high (grant identity ignored, empty-bundle replay overflow trap), 1 high (nested/lowercase redaction bypass), and medium residuals (per-kind payload validation, `--seeds 00`, `--verifier`/`--strict`, profile session binding). All fixed in PR #123 with regression tests. Enforcement PASS is impossible in 0.1 without a qualified capture trust anchor; no real adapter or OS isolation exists yet.
 
 ## Next package / dependency / blocked decisions (escalate to Adam)
 
-1. **D07/D08/D09/D11 approvals** â€” live adapter selection and official API audit (#113), OS isolation qualification, any live/paid model call, or upstream issue/PR filing.
-2. **D12 approvals** â€” external pilots (DevGrid, Journey, Tempo) and cross-project data handling (#114).
-3. **D13 confirmation** â€” accept ADR-0058 before starting active governance packages (#116/#117).
-4. **Release approval (AR-B06)** â€” no tag, GitHub release, npm publish, or installer created; manual approval required before any public preview distribution.
-5. Continue feasible non-live work: AR-B09 frozen offline benchmark corpus/evaluator (#115), cross-language conformance consumers, and cleanup of pre-existing baseline documentation drift (recorded in AR-B00; intentionally not modified to keep v1 frozen).
+1. **D07/D08/D09/D11 approvals** Ã¢â‚¬â€ live adapter selection and official API audit (#113), OS isolation qualification, any live/paid model call, or upstream issue/PR filing.
+2. **D12 approvals** Ã¢â‚¬â€ external pilots (DevGrid, Journey, Tempo) and cross-project data handling (#114).
+3. **D13 confirmation** Ã¢â‚¬â€ accept ADR-0058 before starting active governance packages (#116/#117).
+4. **Release approval (AR-B06)** Ã¢â‚¬â€ no tag, GitHub release, npm publish, or installer created; manual approval required before any public preview distribution.
+5. AR-B09 offline evaluator and TypeScript conformance shim are implemented ([offline-evaluation-report.json](../../../research/assurance/offline-evaluation-report.json)); live/fresh-agent comparator runs remain gated on D08 (#115). Pre-existing baseline documentation drift recorded in AR-B00 is intentionally untouched to keep v1 frozen.
