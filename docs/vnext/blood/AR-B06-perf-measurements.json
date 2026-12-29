@@ -1,0 +1,32 @@
+{
+  "schema": "agent-ready.assurance-perf/0",
+  "host": "Windows_NT 10.0.26300.0 X64",
+  "compiler": "blood 0.0.26 (#2be6ca2d, std-store-0.0.26-99ce75448415)",
+  "normalize": {
+    "events": 100000,
+    "chunks": 10,
+    "events_per_chunk": 10000,
+    "p50_ms_per_event": 0.01242,
+    "p95_ms_per_event": 0.02147,
+    "input_bytes_per_event": 476.56,
+    "output_bytes_per_event": 548.56,
+    "total_output_bytes": 54855575,
+    "stress_100k_peak_working_set_mb": 50.45,
+    "stress_100k_elapsed_ms_including_input_generation": 7465
+  },
+  "bundle_metadata_only": {
+    "events": 12,
+    "blobs": 12,
+    "total_bytes": 12303,
+    "bytes_per_event": 1025.25,
+    "record_ms_including_process_start": 96.2,
+    "inspect_ms_including_process_start": 30.4,
+    "replay_ms_including_process_start": 26.6
+  },
+  "caveats": [
+    "Single host sample; not a performance guarantee.",
+    "Timings include process startup and cmd.exe redirection overhead.",
+    "Streaming normalize reads all stdin up to the 64 MiB byte cap and buffers 256 canonical lines per stdout write.",
+    "Capture levels 1-4, bounded payload mode, and live adapters are not implemented; no overhead comparison across capture modes yet."
+  ]
+}
