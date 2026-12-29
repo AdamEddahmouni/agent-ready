@@ -3,8 +3,10 @@
   "produced_from_sha256": "sha256:1a7cf151b5753108c3d93b1cd87ca1233a297f5da3b6ceace4d47d297b04b937",
   "hypotheses": {
     "h1_strict_replay": {
-      "status": "SUPPORTED_ON_FROZEN_CORPUS",
+      "status": "SUPPORTED_OFFLINE_LABELS_ONLY",
       "scenarios_total": 14,
+      "first_divergence_line_reason_consistent": true,
+      "independent_process_repetitions": "NOT_EVALUATED_IN_OFFLINE_EVALUATOR (20x determinism verified separately in AR-B03 evidence)",
       "verdict_agreement": 14,
       "verdict_agreement_rate": 1,
       "false_acceptance_count": 0,
@@ -32,15 +34,20 @@
       "receipt_assurance_verdict": "INCONCLUSIVE"
     },
     "h3_fault_injection": {
-      "status": "SUPPORTED_ON_FROZEN_CORPUS",
+      "status": "SUPPORTED_OFFLINE_FAULT_DETECTION_ONLY",
+      "primary_recall_vs_baseline": "NOT_EVALUATED",
       "campaign_total": 110,
+      "campaign_distinct_fault_variants": 11,
+      "campaign_repeats_per_variant": 10,
+      "effective_denominator": 11,
+      "statistical_note": "Deterministic repeats of the same 11 fault variants are not independent trials; Wilson bounds use the 11 distinct variants.",
       "campaign_failed": 70,
       "campaign_inconclusive": 30,
       "campaign_false_passes": 0,
       "false_pass_rate": 0,
       "false_pass_wilson95": [
         0,
-        0.033744
+        0.258833
       ],
       "model_mutant_detected": true
     }
@@ -88,6 +95,6 @@
   ],
   "overall": {
     "passed": true,
-    "summary": "Supported on frozen offline corpus only; H3 live-comparator and fresh-agent claims remain NOT_EVALUATED."
+    "summary": "Offline labels, capture gating, and offline fault detection supported on the frozen synthetic corpus only; live comparators, H3 recall improvement, and fresh-agent reliability remain NOT_EVALUATED."
   }
 }

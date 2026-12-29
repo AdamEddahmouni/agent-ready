@@ -1,6 +1,6 @@
 # Agent-Ready Assurance: pre-registered offline experiment protocol (draft)
 
-Status: pre-registration for AR-B09 (frozen before evaluation); offline H1/H2/H3 metrics are reported in [offline-evaluation-report.json](offline-evaluation-report.json), while live-comparator and fresh-agent claims remain `NOT_EVALUATED`. Separate from `research/phase1-benchmark/` (repository discovery protocol).
+Status: frozen pre-registration for AR-B09 (frozen before evaluation); offline H1/H2/H3 metrics are reported in [offline-evaluation-report.json](offline-evaluation-report.json), while live-comparator and fresh-agent claims remain `NOT_EVALUATED`. Separate from `research/phase1-benchmark/` (repository discovery protocol).
 
 > Define intent. Bound authority. Record reality. Reproduce failures. Verify independently.
 
