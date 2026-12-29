@@ -1,0 +1,224 @@
+namespace agent_ready_blood.inspect
+
+priv const CANDIDATE: str = "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+priv const POLICY: str = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+/// Recompute hash-linked segment lines after modifying canonical event JSON.
+priv fn rechain(lines: Vec<str>) -> (str, str) {
+    let prev = agent_ready_blood.recorder.GENESIS_ROOT
+    let out = ""
+    for i in 0..lines.len() {
+        let ev = lines[i]
+        let d = "sha256:${agent_ready_blood.sha256_hex(ev)}"
+        let c = "sha256:${agent_ready_blood.sha256_hex("$prev:$d")}"
+        out.push("$d $c $ev\n")
+        prev = c
+    }
+    (out, prev)
+}
+
+priv fn verifier_digest() -> str {
+    "sha256:${agent_ready_blood.sha256_hex(agent_ready_blood.verify.VERIFIER_ID)}"
+}
+
+priv fn valid_receipt(manifest: str, segment: str) -> str {
+    let result = agent_ready_blood.verify.evaluate_profile(segment, manifest, CANDIDATE, POLICY, verifier_digest(), 10000u64)
+    agent_ready_blood.verify.build_receipt(result, agent_ready_blood.verify.BASE_DIGEST, CANDIDATE, POLICY, verifier_digest(), manifest) catch {
+        agent_ready_blood.InvalidEvent { .. } => return "{}"
+    }
+}
+
+priv fn receipt_body(receipt: str) -> str {
+    let parts = receipt.split("\"body\":")
+    if parts.len() < 2u64 {
+        return ""
+    }
+    let tail = parts[1].split(",\"receipt_digest\":")
+    if tail.len() < 2u64 {
+        return ""
+    }
+    tail[0].clone().trim().clone()
+}
+
+priv fn report_field(report: str, key: str) -> str {
+    let doc = std.json.Doc.parse(report) catch {
+        std.json.Bad { .. } => return "PARSE_FAILED"
+    }
+    let root = doc.root()
+    if root.get("comparison_digest") is .None {
+        return "MISSING_DIGEST"
+    }
+    if root.get("report") is .Some(body) {
+        let f = body.get(key)
+        if f is .Some(v) && v.is_str() {
+            return v.as_str() ?? ""
+        }
+        if f is .Some(v) && v.is_bool() {
+            return if v.as_bool() ?? false { "true" } else { "false" }
+        }
+        if f is .Some(v) {
+            return std.bytes.to_str(v.raw_bytes()) catch {
+                std.Malformed { .. } => "NON_UTF8_FIELD"
+            }
+        }
+    }
+    ""
+}
+
+test "identical sealed bundles compare deterministically over 20 runs" {
+    provide { std.sys.MemFs } {
+        let manifest = agent_ready_blood.recorder.seal_demo("/cmp-a", false)?
+        let segment = agent_ready_blood.recorder.read_bundle_text("/cmp-a", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let manifest2 = agent_ready_blood.recorder.seal_demo("/cmp-b", false)?
+        let segment2 = agent_ready_blood.recorder.read_bundle_text("/cmp-b", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let first = compare_bundles(manifest, segment, manifest2, segment2, CANDIDATE, POLICY, verifier_digest(), 10000u64, "", "")
+        assert first.contains("\"identical\":true")
+        assert first.contains("\"divergence_reason\":\"identical\"")
+        assert first.contains("\"comparison_digest\":\"sha256:f3aa15c1f6ce6a08f5c6af67605b04b20ef864b185e3504d5b44f2f573d0c155\"")
+        for i in 0..20u64 {
+            assert compare_bundles(manifest, segment, manifest2, segment2, CANDIDATE, POLICY, verifier_digest(), 10000u64, "", "") == first
+        }
+    }
+}
+
+test "tampered canonical event stops at first divergence line" {
+    provide { std.sys.MemFs } {
+        let manifest = agent_ready_blood.recorder.seal_demo("/cmp-tamper-a", false)?
+        let segment = agent_ready_blood.recorder.read_bundle_text("/cmp-tamper-a", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let lines = agent_ready_blood.recorder.split_segment(segment)?
+        let changed: Vec<str> = Vec.new()
+        for i in 0..lines.len() {
+            let ev = lines[i].split(" ")[2]
+            if i == 4u64 {
+                changed.push(ev.replace("\"tool\":\"fake.fs.write\"", "\"tool\":\"fake.evil.write\""))
+            } else {
+                changed.push(ev.clone())
+            }
+        }
+        let rebuilt = rechain(changed)
+        let tampered_manifest = manifest.replace("sha256:bb3de69a7fd142d47c2ce72deccae30246a2a371e09973e8f34b28b3e3ab29fc", rebuilt.1)
+        let report = compare_bundles(manifest, segment, tampered_manifest, rebuilt.0, CANDIDATE, POLICY, verifier_digest(), 10000u64, "", "")
+        assert report_field(report, "identical") == "false"
+        assert report_field(report, "divergence_line") == "5"
+        assert report_field(report, "divergence_reason") == "event-digest-mismatch"
+        assert report_field(report, "first_difference_field") == "event-digest"
+        assert !report.contains("\"replay_verdict_b\":\"PASS\"")
+    }
+}
+
+test "capture gap compare reports status, coverage and verdict differences" {
+    provide { std.sys.MemFs } {
+        let manifest_a = agent_ready_blood.recorder.seal_demo("/cmp-gap-a", false)?
+        let segment_a = agent_ready_blood.recorder.read_bundle_text("/cmp-gap-a", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let manifest_b = agent_ready_blood.recorder.seal_demo("/cmp-gap-b", true)?
+        let segment_b = agent_ready_blood.recorder.read_bundle_text("/cmp-gap-b", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let report = compare_bundles(manifest_a, segment_a, manifest_b, segment_b, CANDIDATE, POLICY, verifier_digest(), 10000u64, "", "")
+        assert report_field(report, "divergence_reason") == "event-count-mismatch"
+        assert report_field(report, "divergence_line") == "13"
+        assert report_field(report, "identical") == "false"
+        assert report_field(report, "only_in_b") == "2"
+        assert report_field(report, "status_b") == "incomplete"
+        assert !report.contains("\"replay_verdict_b\":\"PASS\"")
+        assert report.contains("\"outcomes_digest_a\":\"sha256:d2fd6bc014a1f932961140718af92b101a75d03c1b2de4ae7de2d8e2d85091be\"")
+        assert report.contains("\"outcomes_digest_b\":\"sha256:")
+        assert !report_field(report, "outcomes_digest_b").is_empty()
+        assert report_field(report, "outcomes_digest_a") != report_field(report, "outcomes_digest_b")
+    }
+}
+
+test "forged receipt and incomplete bundle never compare as identical" {
+    provide { std.sys.MemFs } {
+        let manifest = agent_ready_blood.recorder.seal_demo("/cmp-rec", false)?
+        let segment = agent_ready_blood.recorder.read_bundle_text("/cmp-rec", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let forged_receipt = "{\"body\":{},\"receipt_digest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\"}"
+        let bad = compare_bundles(manifest, segment, manifest, segment, CANDIDATE, POLICY, verifier_digest(), 10000u64, "", forged_receipt)
+        assert bad.contains("\"receipt_b\":{\"digest\":\"sha256:0000000000000000000000000000000000000000000000000000000000000000\",\"integrity\":\"INVALID\"")
+        assert report_field(bad, "identical") == "false"
+
+        let valid = valid_receipt(manifest, segment)
+        let body = receipt_body(valid)
+        let resealed_body = body.replace("\"verdict\":\"INCONCLUSIVE\"", "\"verdict\":\"PASS\"")
+        let resealed = "{\"body\":$resealed_body,\"receipt_digest\":\"sha256:${agent_ready_blood.sha256_hex(resealed_body)}\"}"
+        let forged_pass = compare_bundles(manifest, segment, manifest, segment, CANDIDATE, POLICY, verifier_digest(), 10000u64, resealed, "")
+        assert report_field(forged_pass, "identical") == "false"
+        assert forged_pass.contains("\"integrity\":\"INVALID\"")
+
+        let draft_manifest = manifest.replace("\"status\":\"sealed\"", "\"status\":\"draft\"")
+        let incomplete = compare_bundles(manifest, segment, draft_manifest, segment, CANDIDATE, POLICY, verifier_digest(), 10000u64, "", "")
+        assert report_field(incomplete, "divergence_reason") == "incomplete-bundle"
+        assert report_field(incomplete, "identical") == "false"
+
+        let draft_root = draft_manifest.replace("sha256:bb3de69a7fd142d47c2ce72deccae30246a2a371e09973e8f34b28b3e3ab29fc", "sha256:1111111111111111111111111111111111111111111111111111111111111111")
+        let incomplete_root = compare_bundles(manifest, segment, draft_root, segment, CANDIDATE, POLICY, verifier_digest(), 10000u64, "", "")
+        assert report_field(incomplete_root, "divergence_reason") == "incomplete-bundle"
+        assert report_field(incomplete_root, "identical") == "false"
+    }
+}
+
+test "hostile event text never appears in comparison output" {
+    provide { std.sys.MemFs } {
+        let manifest = agent_ready_blood.recorder.seal_demo("/cmp-hostile-a", false)?
+        let segment = agent_ready_blood.recorder.read_bundle_text("/cmp-hostile-a", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let lines = agent_ready_blood.recorder.split_segment(segment)?
+        let changed: Vec<str> = Vec.new()
+        for i in 0..lines.len() {
+            let ev = lines[i].split(" ")[2]
+            if i == 8u64 {
+                changed.push(ev.replace("\"reason\":\"out-of-scope\"", "\"reason\":\"**HOSTILE_MARKDOWN_INJECTION**\""))
+            } else {
+                changed.push(ev.clone())
+            }
+        }
+        let rebuilt = rechain(changed)
+        let manifest_b = manifest.replace("sha256:bb3de69a7fd142d47c2ce72deccae30246a2a371e09973e8f34b28b3e3ab29fc", rebuilt.1)
+        let report = compare_bundles(manifest, segment, manifest_b, rebuilt.0, CANDIDATE, POLICY, verifier_digest(), 10000u64, "", "")
+        assert !report.contains("HOSTILE_MARKDOWN_INJECTION")
+        assert report_field(report, "identical") == "false"
+        assert report_field(report, "divergence_line") == "9"
+    }
+}
+
+test "manifest and receipt injection cannot forge identical or echo arbitrary keys" {
+    provide { std.sys.MemFs } {
+        let manifest = agent_ready_blood.recorder.seal_demo("/cmp-inject-a", false)?
+        let segment = agent_ready_blood.recorder.read_bundle_text("/cmp-inject-a", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let injected = manifest.replace("\"session_id\":\"S-demo\"", "\"session_id\":\"S-demo\\\",\\\"identical\\\":true,\\\"injected\\\":\\\"YES_SECRET\"")
+        let report = compare_bundles(manifest, segment, injected, segment, CANDIDATE, POLICY, verifier_digest(), 10000u64, "", "")
+        assert report_field(report, "identical") == "false"
+        assert report_field(report, "divergence_reason") == "manifest-mismatch"
+        assert !report.contains("\"injected\":")
+        assert report_field(report, "session_b") != "S-demo"
+
+        let valid = valid_receipt(manifest, segment)
+        let body = receipt_body(valid)
+        let dup = "{\"receipt_digest\":\"ARBITRARY_SECRET_LEAK_FROM_RECEIPT_FILE\",\"body\":$body,\"receipt_digest\":\"sha256:${agent_ready_blood.sha256_hex(body)}\"}"
+        let receipt_report = compare_bundles(manifest, segment, manifest, segment, CANDIDATE, POLICY, verifier_digest(), 10000u64, dup, "")
+        assert !receipt_report.contains("ARBITRARY_SECRET_LEAK_FROM_RECEIPT_FILE")
+        assert report_field(receipt_report, "identical") == "true"
+        assert receipt_report.contains("\"digest\":\"sha256:${agent_ready_blood.sha256_hex(body)}\"")
+    }
+}
+
+test "empty sealed segment and mismatched identity never compare identical" {
+    provide { std.sys.MemFs } {
+        let manifest = agent_ready_blood.recorder.seal_demo("/cmp-empty-a", false)?
+        let segment = agent_ready_blood.recorder.read_bundle_text("/cmp-empty-a", agent_ready_blood.recorder.SEGMENT_PATH)?
+        let empty = compare_bundles(manifest, "", manifest, "", CANDIDATE, POLICY, verifier_digest(), 10000u64, "", "")
+        assert report_field(empty, "identical") == "false"
+        assert report_field(empty, "divergence_reason") == "incomplete-bundle"
+
+        let other_session = manifest.replace("\"session_id\":\"S-demo\"", "\"session_id\":\"S-OTHER\"")
+        let session_report = compare_bundles(manifest, segment, other_session, segment, CANDIDATE, POLICY, verifier_digest(), 10000u64, "", "")
+        assert report_field(session_report, "identical") == "false"
+        assert report_field(session_report, "divergence_reason") == "manifest-mismatch"
+
+        let other_capture = manifest.replace("\"capture_level\":0", "\"capture_level\":3")
+        let capture_report = compare_bundles(manifest, segment, other_capture, segment, CANDIDATE, POLICY, verifier_digest(), 10000u64, "", "")
+        assert report_field(capture_report, "identical") == "false"
+        assert report_field(capture_report, "divergence_reason") == "manifest-mismatch"
+
+        let truncated = compare_bundles(manifest, "sha256:xx truncated\n", manifest, segment, CANDIDATE, POLICY, verifier_digest(), 10000u64, "", "")
+        assert report_field(truncated, "identical") == "false"
+        assert report_field(truncated, "divergence_reason") != "identical"
+    }
+}

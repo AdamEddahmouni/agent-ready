@@ -1,0 +1,272 @@
+namespace agent_ready_blood.inspect
+
+// Deterministic offline comparison of two sealed assurance bundles.
+// Pure: no services, no clock, no randomness, no host IO, no LLM.
+// Reports event-level first divergence, coverage differences, manifest/root
+// consistency, replay/assertion verdicts, and optional receipt integrity/digests.
+// Every untrusted string is encoded with `std.json.encode` before interpolation.
+
+pub const COMPARE_SCHEMA: str = "agent-ready.assurance-compare/0.1"
+
+priv fn field(node: std.json.DocNode, key: str) -> str {
+    let f = node.get(key)
+    if f is .Some(v) && v.is_str() {
+        return v.as_str() ?? ""
+    }
+    ""
+}
+
+priv fn uint_field(node: std.json.DocNode, key: str) -> u64 {
+    let f = node.get(key)
+    if f is .Some(v) {
+        return v.as_u64() ?? 0u64
+    }
+    0u64
+}
+
+priv fn manifest_field(manifest_json: str, key: str) -> str {
+    let doc = std.json.Doc.parse(manifest_json) catch {
+        std.json.Bad { .. } => return ""
+    }
+    field(doc.root(), key)
+}
+
+priv fn manifest_uint(manifest_json: str, key: str) -> u64 {
+    let doc = std.json.Doc.parse(manifest_json) catch {
+        std.json.Bad { .. } => return 0u64
+    }
+    uint_field(doc.root(), key)
+}
+
+priv fn manifest_capture_level(manifest_json: str) -> u64 {
+    let doc = std.json.Doc.parse(manifest_json) catch {
+        std.json.Bad { .. } => return 0u64
+    }
+    if doc.root().get("capture") is .Some(c) {
+        return uint_field(c, "capture_level")
+    }
+    0u64
+}
+
+priv fn is_sha256_ref(text: str) -> bool {
+    if !text.starts_with("sha256:") || text.len() != 71u64 {
+        return false
+    }
+    let hex = text[7u64..71u64]
+    for i in 0..64u64 {
+        let c = hex.byte(i)
+        if !((c >= 48 && c <= 57) || (c >= 97 && c <= 102)) {
+            return false
+        }
+    }
+    true
+}
+
+/// Parsed with the same JSON document semantics as `verify_receipt` (last key wins),
+/// so arbitrary text in a duplicate key is never echoed into the comparison report.
+priv fn extract_receipt_digest(receipt_json: str) -> str {
+    let doc = std.json.Doc.parse(receipt_json) catch {
+        std.json.Bad { .. } => return ""
+    }
+    let digest = field(doc.root(), "receipt_digest")
+    if is_sha256_ref(digest) {
+        return digest
+    }
+    ""
+}
+
+priv fn extract_field(json: str, key: str) -> str {
+    let parts = json.split("\"$key\":\"")
+    if parts.len() < 2u64 {
+        return "UNKNOWN"
+    }
+    let end = parts[1].find("\"") catch {
+        std.NotFound { .. } => return "UNKNOWN"
+    }
+    parts[1][0u64..end].clone()
+}
+
+priv fn chain_root(lines: Vec<str>) -> str {
+    if lines.len() == 0u64 {
+        return agent_ready_blood.recorder.GENESIS_ROOT
+    }
+    let parts = lines[lines.len() - 1u64].split(" ")
+    if parts.len() != 3u64 {
+        return ""
+    }
+    parts[1].clone()
+}
+
+priv fn event_ids(segment_text: str) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    let lines = agent_ready_blood.recorder.split_segment(segment_text) catch {
+        agent_ready_blood.recorder.RecorderError { .. } => return out
+    }
+    for i in 0..lines.len() {
+        let parts = lines[i].split(" ")
+        if parts.len() == 3u64 {
+            let ev = std.json.Doc.parse(parts[2]) catch {
+                std.json.Bad { .. } => continue
+            }
+            let eid = field(ev.root(), "event_id")
+            if eid.len() > 0u64 {
+                out.push(eid)
+            }
+        }
+    }
+    out
+}
+
+/// Compare two bundles given their manifest/segment texts and optional raw receipt files.
+/// Returns canonical JSON sorted by key; `comparison_digest` covers the report body.
+pub fn compare_bundles(
+    manifest_a: str,
+    segment_a: str,
+    manifest_b: str,
+    segment_b: str,
+    candidate: str,
+    policy: str,
+    verifier: str,
+    budget: u64,
+    receipt_json_a: str,
+    receipt_json_b: str,
+) -> str {
+    let session_a = manifest_field(manifest_a, "session_id")
+    let session_b = manifest_field(manifest_b, "session_id")
+    let status_a = manifest_field(manifest_a, "status")
+    let status_b = manifest_field(manifest_b, "status")
+    let root_a = manifest_field(manifest_a, "root_digest")
+    let root_b = manifest_field(manifest_b, "root_digest")
+    let claim_count_a = manifest_uint(manifest_a, "event_count")
+    let claim_count_b = manifest_uint(manifest_b, "event_count")
+    let capture_a = manifest_capture_level(manifest_a)
+    let capture_b = manifest_capture_level(manifest_b)
+
+    let lines_a = agent_ready_blood.recorder.split_segment(segment_a) catch {
+        agent_ready_blood.recorder.RecorderError { .. } => Vec.new()
+    }
+    let lines_b = agent_ready_blood.recorder.split_segment(segment_b) catch {
+        agent_ready_blood.recorder.RecorderError { .. } => Vec.new()
+    }
+    let invalid_a = status_a != "sealed" || lines_a.len() != claim_count_a || root_a != chain_root(lines_a)
+    let invalid_b = status_b != "sealed" || lines_b.len() != claim_count_b || root_b != chain_root(lines_b)
+
+    let replay_a = agent_ready_blood.replay.replay_bundle(segment_a, manifest_a, budget)
+    let replay_b = agent_ready_blood.replay.replay_bundle(segment_b, manifest_b, budget)
+    let suite_a = agent_ready_blood.verify.evaluate_profile(segment_a, manifest_a, candidate, policy, verifier, budget)
+    let suite_b = agent_ready_blood.verify.evaluate_profile(segment_b, manifest_b, candidate, policy, verifier, budget)
+
+    let divergence_line = 0u64
+    let divergence_reason = "identical"
+    let first_difference_field = ""
+    let min_len = if lines_a.len() < lines_b.len() { lines_a.len() } else { lines_b.len() }
+    for i in 0..min_len {
+        if lines_a[i] == lines_b[i] {
+            continue
+        }
+        let pa = lines_a[i].split(" ")
+        let pb = lines_b[i].split(" ")
+        divergence_line = i + 1u64
+        if pa.len() == 3u64 && pb.len() == 3u64 {
+            if pa[0] != pb[0] {
+                first_difference_field = "event-digest"
+                divergence_reason = "event-digest-mismatch"
+            } else if pa[1] != pb[1] {
+                first_difference_field = "chain-digest"
+                divergence_reason = "chain-digest-mismatch"
+            } else {
+                first_difference_field = "canonical-event"
+                divergence_reason = "canonical-event-mismatch"
+            }
+        } else {
+            first_difference_field = "segment-line"
+            divergence_reason = "malformed-segment-line"
+        }
+        break
+    }
+    if divergence_line == 0u64 && lines_a.len() != lines_b.len() {
+        divergence_line = min_len + 1u64
+        divergence_reason = "event-count-mismatch"
+        first_difference_field = "line-count"
+    }
+    if divergence_reason == "identical" {
+        if session_a != session_b || capture_a != capture_b {
+            divergence_reason = "manifest-mismatch"
+            first_difference_field = "session-id-or-capture-level"
+        } else if root_a != root_b {
+            divergence_line = lines_a.len()
+            divergence_reason = "root-digest-mismatch"
+            first_difference_field = "root-digest"
+        }
+        if invalid_a || invalid_b {
+            if divergence_reason == "identical" || divergence_reason == "root-digest-mismatch" {
+                divergence_reason = "incomplete-bundle"
+                first_difference_field = "manifest-consistency"
+            }
+        }
+    }
+
+    let ids_a = event_ids(segment_a)
+    let ids_b = event_ids(segment_b)
+    let common_events = 0u64
+    let only_in_a = 0u64
+    let only_in_b = 0u64
+    for i in 0..ids_a.len() {
+        if agent_ready_blood.world.contains_str(ids_b, ids_a[i].clone()) {
+            common_events = common_events + 1u64
+        } else {
+            only_in_a = only_in_a + 1u64
+        }
+    }
+    for i in 0..ids_b.len() {
+        if !agent_ready_blood.world.contains_str(ids_a, ids_b[i].clone()) {
+            only_in_b = only_in_b + 1u64
+        }
+    }
+
+    let receipt_key: str = "assurance_verdict"
+    let receipt_a = "null"
+    let receipt_b = "null"
+    let receipt_a_ok = true
+    let receipt_b_ok = true
+    if receipt_json_a.len() > 0u64 {
+        let ra = agent_ready_blood.verify.verify_receipt(receipt_json_a, manifest_a, segment_a, agent_ready_blood.verify.BASE_DIGEST, candidate, policy, verifier, budget)
+        receipt_a_ok = ra.contains("\"receipt_integrity\":\"PASS\"")
+        let integrity_a = "INVALID"
+        if receipt_a_ok {
+            integrity_a = "PASS"
+        }
+        let verdict_a = extract_field(ra, receipt_key)
+        let rdigest_a = extract_receipt_digest(receipt_json_a)
+        receipt_a = "{\"digest\":${std.json.encode(rdigest_a)},\"integrity\":\"$integrity_a\",\"verdict\":\"$verdict_a\"}"
+    }
+    if receipt_json_b.len() > 0u64 {
+        let rb = agent_ready_blood.verify.verify_receipt(receipt_json_b, manifest_b, segment_b, agent_ready_blood.verify.BASE_DIGEST, candidate, policy, verifier, budget)
+        receipt_b_ok = rb.contains("\"receipt_integrity\":\"PASS\"")
+        let integrity_b = "INVALID"
+        if receipt_b_ok {
+            integrity_b = "PASS"
+        }
+        let verdict_b = extract_field(rb, receipt_key)
+        let rdigest_b = extract_receipt_digest(receipt_json_b)
+        receipt_b = "{\"digest\":${std.json.encode(rdigest_b)},\"integrity\":\"$integrity_b\",\"verdict\":\"$verdict_b\"}"
+    }
+
+    if divergence_reason == "identical" && (!receipt_a_ok || !receipt_b_ok) {
+        divergence_reason = "receipt-integrity-invalid"
+        first_difference_field = "receipt-integrity"
+    }
+
+    let identical = divergence_reason == "identical"
+        && !invalid_a
+        && !invalid_b
+        && replay_a.verdict == "PASS"
+        && replay_b.verdict == "PASS"
+        && suite_a.outcomes_digest == suite_b.outcomes_digest
+        && suite_a.verdict == suite_b.verdict
+        && receipt_a_ok
+        && receipt_b_ok
+    let body = "{\"common_events\":$common_events,\"divergence_line\":$divergence_line,\"divergence_reason\":\"$divergence_reason\",\"event_count_a\":${lines_a.len()},\"event_count_b\":${lines_b.len()},\"first_difference_field\":\"$first_difference_field\",\"identical\":$identical,\"only_in_a\":$only_in_a,\"only_in_b\":$only_in_b,\"outcomes_digest_a\":\"${suite_a.outcomes_digest}\",\"outcomes_digest_b\":\"${suite_b.outcomes_digest}\",\"receipt_a\":$receipt_a,\"receipt_b\":$receipt_b,\"replay_verdict_a\":\"${replay_a.verdict}\",\"replay_verdict_b\":\"${replay_b.verdict}\",\"root_digest_a\":${std.json.encode(root_a)},\"root_digest_b\":${std.json.encode(root_b)},\"schema\":\"$COMPARE_SCHEMA\",\"session_a\":${std.json.encode(session_a)},\"session_b\":${std.json.encode(session_b)},\"status_a\":${std.json.encode(status_a)},\"status_b\":${std.json.encode(status_b)}}"
+    let digest = "sha256:${agent_ready_blood.sha256_hex(body)}"
+    "{\"comparison_digest\":\"$digest\",\"report\":$body}"
+}
