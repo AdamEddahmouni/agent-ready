@@ -3,7 +3,7 @@
 All notable changes to Agent-Ready are documented here. The project follows
 [Semantic Versioning](https://semver.org/) while remaining pre-1.0.
 
-## Unreleased
+## 0.8.0 - 2026-12-08
 
 ### Added
 
@@ -22,6 +22,10 @@ All notable changes to Agent-Ready are documented here. The project follows
 
 ### Fixed
 
+- The reusable composite Action no longer nests `actions/setup-node`'s pnpm
+  cache. That cache's post-step could fail path validation and turn an
+  otherwise successful caller job red; the action's install is already
+  lockfile-frozen, so callers keep their own caching.
 - `analyze --scope repository` now reports `DOCUMENTATION_SCAN_FAILED` with
   exit code 2, matching the documented filesystem-error category. A truncated
   success headline now says "in the scanned files," contract-load failures
